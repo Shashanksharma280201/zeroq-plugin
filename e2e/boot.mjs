@@ -26,7 +26,7 @@ export async function boot({ scheme = "light", viewport = { width: 1280, height:
 }
 
 /** Waits until nothing on the page is still moving (endless spinners aside), so checks and screenshots see the settled screen. */
-export const quiet = (page) => page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getComputedTiming().iterations === Infinity), null, { timeout: 30_000 });
+export const quiet = (page) => page.waitForFunction(() => !document.documentElement.matches(":active-view-transition") && document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getComputedTiming().iterations === Infinity), null, { timeout: 30_000 });
 
 /** Collects pass and fail lines, prints them, and sets the exit code. */
 export function checks(name) {

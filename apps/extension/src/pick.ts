@@ -33,7 +33,7 @@ function ensureHost() {
   root.innerHTML = `
 <style>${PAGE_TOKENS}
   * { box-sizing: border-box; }
-  .ring { position: fixed; border-radius: 22px; box-shadow: 0 0 0 3px var(--paper), 0 0 0 6px var(--brand), 0 0 0 9999px rgba(17,19,26,.4); opacity: 0;
+  .ring { position: fixed; border-radius: 22px; box-shadow: 0 0 0 3px var(--paper), 0 0 0 6px var(--brand), 0 0 0 9999px rgba(29,39,51,.38); opacity: 0;
     transition: left .25s var(--settle), top .25s var(--settle), width .25s var(--settle), height .25s var(--settle), opacity .15s; pointer-events: none; }
   .ring.on { opacity: 1; }
   .ring span { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); height: 34px; padding: 0 16px; border-radius: 17px; display: grid; place-items: center; background: var(--ink); color: var(--paper); font: 600 14px/1 var(--f); white-space: nowrap; }
@@ -51,9 +51,9 @@ function ensureHost() {
     font: 600 14px/1 var(--f); letter-spacing: -.01em; white-space: nowrap; transition: transform .15s ease-out; }
   .chip:active { transform: scale(.96); }
   .chip b { font: 800 21px/1 var(--f); letter-spacing: -.04em; font-variant-numeric: tabular-nums; min-width: 1.2em; text-align: center; }
-  .chip.buy { background: var(--go); color: var(--on-vivid); }
+  .chip.buy { background: var(--go); color: var(--on-fill); }
   .chip.wait { background: var(--ink); color: var(--paper); }
-  .chip.skip { background: var(--no); color: var(--on-vivid); }
+  .chip.skip { background: var(--no); color: var(--on-fill); }
   .chip:focus-visible, .more button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .spin { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid var(--mist); border-top-color: var(--ink); animation: spin .9s linear infinite; flex: none; }
   @keyframes spin { to { transform: rotate(360deg); } }

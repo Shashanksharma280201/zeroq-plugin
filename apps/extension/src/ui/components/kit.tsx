@@ -138,10 +138,10 @@ export function transition(fn: () => void) {
 export function ZQMark({ size = 22 }: { size?: number }) {
   return (
     <svg className="zq-mark" viewBox="0 0 64 64" width={size} height={size} aria-hidden fill="none">
-      <rect width="64" height="64" rx="15" fill="#2B4BFF" />
+      <rect width="64" height="64" rx="15" fill="#3F6C9C" />
       <circle cx="30" cy="30" r="14" stroke="#fff" strokeWidth={7.5} />
-      <path d="M36 36 49.5 49.5" stroke="#2B4BFF" strokeWidth={13} strokeLinecap="round" />
-      <path d="M38.5 38.5 49 49" stroke="#C9F23D" strokeWidth={7.5} strokeLinecap="round" />
+      <path d="M36 36 49.5 49.5" stroke="#3F6C9C" strokeWidth={13} strokeLinecap="round" />
+      <path d="M38.5 38.5 49 49" stroke="#C3E6D6" strokeWidth={7.5} strokeLinecap="round" />
     </svg>
   );
 }

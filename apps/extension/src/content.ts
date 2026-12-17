@@ -115,7 +115,7 @@ function createPill() {
   .pill:focus-visible, .x:focus-visible, .rate:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .badge { width: 32px; height: 32px; border-radius: 50%; flex: none; display: grid; place-items: center; background: var(--mist); color: var(--ink); transition: background .3s; }
   .badge svg { width: 17px; height: 17px; }
-  .good .badge { background: var(--go); color: var(--on-vivid); }
+  .good .badge { background: var(--go); color: var(--on-fill); }
   .warn .badge { background: var(--ink); color: var(--paper); }
   /* the words fold away after a few seconds, so the pill takes little room; they come back when you point at it */
   .label { white-space: nowrap; overflow: hidden; max-width: 240px; padding: 0 10px 0 10px; transition: max-width .5s var(--settle), padding .5s var(--settle), opacity .3s; }

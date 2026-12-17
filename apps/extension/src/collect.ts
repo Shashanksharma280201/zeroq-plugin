@@ -34,7 +34,7 @@ function ensureHost() {
   root.innerHTML = `
 <style>
   * { box-sizing: border-box; }
-  :host { --ground: #ffffff; --ink: #11131a; --muted: #575d6e; --surface: #f3f4f8; --brand: #2b4bff; --go: #c9f23d; --on-vivid: #11131a; --no-ink: #b3142d;
+  :host { --ground: #ffffff; --ink: #1d2733; --muted: #556173; --surface: #ecf0f4; --brand: #3f6c9c; --go: #c3e6d6; --on-fill: #1d2733; --no-ink: #8c2f42;
     --f: ${PAGE_FONT}; }
   .ring { position: fixed; border-radius: 18px; box-shadow: 0 0 0 3px var(--ground), 0 0 0 6px var(--brand); opacity: 0; transform: scale(.98);
     transition: left .22s cubic-bezier(.32,.72,0,1), top .22s cubic-bezier(.32,.72,0,1), width .22s cubic-bezier(.32,.72,0,1), height .22s cubic-bezier(.32,.72,0,1), opacity .15s, transform .25s ${SPRING}; }
@@ -42,15 +42,15 @@ function ensureHost() {
   .ring.out { box-shadow: 0 0 0 3px var(--ground), 0 0 0 6px var(--no-ink); }
   .ring span { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); height: 32px; padding: 0 14px; border-radius: 999px; background: var(--brand); color: #fff; font: 600 13px/32px var(--f); white-space: nowrap; }
   .ring.out span { background: var(--no-ink); }
-  .mark { position: fixed; border-radius: 16px; background: rgba(201, 242, 61, .22); box-shadow: inset 0 0 0 3px var(--go); opacity: 0; transition: opacity .2s; }
+  .mark { position: fixed; border-radius: 16px; background: rgba(195, 230, 214, .3); box-shadow: inset 0 0 0 3px var(--go); opacity: 0; transition: opacity .2s; }
   .mark.on { opacity: 1; }
-  .mark i { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; border-radius: 50%; background: var(--go); color: var(--on-vivid); display: grid; place-items: center; transform: scale(0); transition: transform .45s ${SPRING}; }
+  .mark i { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; border-radius: 50%; background: var(--go); color: var(--on-fill); display: grid; place-items: center; transform: scale(0); transition: transform .45s ${SPRING}; }
   .mark.on i { transform: scale(1); }
   .mark i svg { width: 15px; height: 15px; }
   .mark.pending i { background: var(--muted); }
   .fly { position: fixed; border-radius: 16px; background-size: cover; background-position: center; box-shadow: 0 18px 40px rgba(42, 41, 39, .28); will-change: transform, opacity; }
   .tray { position: fixed; left: 50%; bottom: 22px; max-width: calc(100vw - 24px); display: flex; align-items: center; gap: 14px; padding: 8px 8px 8px 22px; border-radius: 999px;
-    background: var(--ground); color: var(--ink); box-shadow: 0 0 0 1px rgba(17, 19, 26, .08), 0 18px 44px rgba(17, 19, 26, .26); pointer-events: auto;
+    background: var(--ground); color: var(--ink); box-shadow: 0 0 0 1px rgba(29, 39, 51, .08), 0 18px 44px rgba(29, 39, 51, .26); pointer-events: auto;
     transform: translate(-50%, 160%); transition: transform .6s ${SPRING}; }
   .tray.on { transform: translate(-50%, 0); }
   .tray.shake { animation: shake .4s; }
@@ -73,7 +73,7 @@ function ensureHost() {
   .x svg { width: 16px; height: 16px; }
   button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   @media (max-width: 560px) { .brand { display: none; } .msg { min-width: 0; } .tray { gap: 10px; padding-left: 16px; } }
-  @media (prefers-color-scheme: dark) { :host { --ground: #212530; --ink: #f4f5f8; --muted: #a4abbb; --surface: #2a2f3c; --brand: #4a64ff; --no-ink: #ff9ba7; } }
+  @media (prefers-color-scheme: dark) { :host { --ground: #242d38; --ink: #eef2f6; --muted: #a3aebb; --surface: #2c3643; --brand: #4a78a8; --no-ink: #f0c2ca; } }
   @media (prefers-reduced-motion: reduce) { * { transition-duration: .01s !important; animation-duration: .01s !important; } }
 </style>
 <div class="marks"></div>

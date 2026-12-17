@@ -55,9 +55,16 @@ await page.locator(".vcard.buy, .vcard.wait, .vcard.skip").waitFor({ timeout: 60
 t.ok("the AI was asked about this one piece", calls.filter((c) => c === "item").length === 1, calls.join());
 const word = await page.locator(".v-word").innerText();
 t.ok("it answers Buy it", /Buy it/.test(word), word);
-t.ok("the answer card is the vivid one", await page.locator(".vcard.buy").count() === 1);
-const ink = await page.evaluate(() => { const c = document.querySelector(".vcard.buy"); return { bg: getComputedStyle(c).backgroundColor, word: getComputedStyle(c.querySelector(".v-word")).color }; });
-t.ok("lime card, ink text, in either scheme", ink.bg === "rgb(201, 242, 61)" && ink.word === "rgb(17, 19, 26)", JSON.stringify(ink));
+t.ok("the answer card is the yes card", await page.locator(".vcard.buy").count() === 1);
+const card = await page.evaluate(() => {
+  const lum = (c) => { const [r, g, b] = c.match(/[\d.]+/g).slice(0, 3).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const c = document.querySelector(".vcard.buy"), bg = getComputedStyle(c).backgroundColor, word = getComputedStyle(c.querySelector(".v-word")).color;
+  const fill = document.createElement("i"); fill.style.background = "var(--go-fill)"; document.body.append(fill);
+  const token = getComputedStyle(fill).backgroundColor; fill.remove();
+  const [hi, lo] = [lum(bg), lum(word)].sort((a, b) => b - a);
+  return { bg, token, contrast: (hi + 0.05) / (lo + 0.05) };
+});
+t.ok("the card is the yes colour and its words read clearly on it", card.bg === card.token && card.contrast >= 7, JSON.stringify(card));
 await page.getByRole("heading", { name: "Wear it with what you own" }).waitFor();
 const pairs = await page.locator(".rail .pair .name").allInnerTexts();
 t.ok("it pairs the piece with clothes from your photos", pairs.length >= 2, pairs.join(" | "));

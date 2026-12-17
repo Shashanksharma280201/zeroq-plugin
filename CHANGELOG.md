@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.1 (2026-12-17)
+
+- Calm, cool colours in place of the bright ones. Soft blue-grey paper, slate ink, and three quiet colours with the same jobs as before: a muted blue for Zero Q and everything you press, mint for yes, rose for no. "Sleep on it" stays plain. Nothing on screen is saturated, so the clothes in the photos are the brightest thing you see.
+- Answer cards are a soft mint or rose in light mode and a deep green or wine in dark mode, with text that reads clearly on each.
+- The logo, the icons, and everything Zero Q draws on store pages follow the same colours.
+- No change to how anything works.
+
 ## 0.8.0 (2026-12-17)
 
 - The whole of you, lit. When Zero Q recognises you in a group photo it now dims everyone else, outlines your whole body as far as the photo shows it, names it "You", and only then cuts the photo down to you. Tap "You" on any photo to see the whole picture again with exactly what was taken, and tap another face if it chose the wrong person. A new on-device model finds each whole person; when it cannot see your outline, Zero Q says the area is an estimate.
