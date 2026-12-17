@@ -33,38 +33,38 @@ function ensureHost() {
   root.innerHTML = `
 <style>${PAGE_TOKENS}
   * { box-sizing: border-box; }
-  .ring { position: fixed; border-radius: 22px; box-shadow: 0 0 0 3px var(--milk), 0 0 0 5px var(--ink), 0 0 0 9999px rgba(42,41,39,.34); opacity: 0;
+  .ring { position: fixed; border-radius: 22px; box-shadow: 0 0 0 3px var(--paper), 0 0 0 6px var(--brand), 0 0 0 9999px rgba(17,19,26,.4); opacity: 0;
     transition: left .25s var(--settle), top .25s var(--settle), width .25s var(--settle), height .25s var(--settle), opacity .15s; pointer-events: none; }
   .ring.on { opacity: 1; }
-  .ring span { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); height: 34px; padding: 0 16px; border-radius: 17px; display: grid; place-items: center; background: var(--ink); color: var(--milk); font: 600 14px/1 var(--f); white-space: nowrap; }
+  .ring span { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); height: 34px; padding: 0 16px; border-radius: 17px; display: grid; place-items: center; background: var(--ink); color: var(--paper); font: 600 14px/1 var(--f); white-space: nowrap; }
   .hint { position: fixed; left: 50%; top: 16px; transform: translate(-50%, -90px); display: flex; gap: 10px; align-items: center; height: 46px; padding: 0 10px 0 18px; border-radius: 23px;
-    color: var(--ink); background: var(--milk); box-shadow: var(--lift); font: 500 14px/1 var(--f); transition: transform .45s var(--settle); }
+    color: var(--ink); background: var(--paper); box-shadow: var(--lift); font: 500 14px/1 var(--f); transition: transform .45s var(--settle); }
   .hint.on { transform: translate(-50%, 0); }
-  .hint kbd { font: 600 12px/1 var(--f); padding: 6px 9px; border-radius: 10px; background: var(--stone); }
+  .hint kbd { font: 600 12px/1 var(--f); padding: 6px 9px; border-radius: 10px; background: var(--mist); }
 
   .tag { position: fixed; left: 0; top: 0; display: grid; justify-items: start; gap: 6px; color: var(--ink); pointer-events: none; opacity: 0; transform: scale(.7); transform-origin: 0 0;
     transition: opacity .2s, transform .45s var(--spring); }
   .tag.on { opacity: 1; transform: none; }
   .tag.on > * { pointer-events: auto; }
   button { all: unset; cursor: pointer; -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
-  .chip { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px 0 12px; border-radius: 20px; background: var(--milk); color: var(--ink); box-shadow: var(--lift);
+  .chip { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px 0 12px; border-radius: 20px; background: var(--paper); color: var(--ink); box-shadow: var(--lift);
     font: 600 14px/1 var(--f); letter-spacing: -.01em; white-space: nowrap; transition: transform .15s ease-out; }
   .chip:active { transform: scale(.96); }
-  .chip b { font: 600 21px/1 var(--f); letter-spacing: -.04em; font-variant-numeric: tabular-nums; min-width: 1.2em; text-align: center; }
-  .chip.buy { background: var(--sage); color: var(--sage-ink); }
-  .chip.wait { background: var(--butter); color: var(--butter-ink); }
-  .chip.skip { background: var(--blush); color: var(--blush-ink); }
+  .chip b { font: 800 21px/1 var(--f); letter-spacing: -.04em; font-variant-numeric: tabular-nums; min-width: 1.2em; text-align: center; }
+  .chip.buy { background: var(--go); color: var(--on-vivid); }
+  .chip.wait { background: var(--ink); color: var(--paper); }
+  .chip.skip { background: var(--no); color: var(--on-vivid); }
   .chip:focus-visible, .more button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-  .spin { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid var(--stone); border-top-color: var(--ink); animation: spin .9s linear infinite; flex: none; }
+  .spin { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid var(--mist); border-top-color: var(--ink); animation: spin .9s linear infinite; flex: none; }
   @keyframes spin { to { transform: rotate(360deg); } }
-  .more { width: 248px; padding: 14px 16px 14px; border-radius: 20px; background: var(--milk); box-shadow: var(--lift); font: 400 14px/1.4 var(--f);
+  .more { width: 248px; padding: 14px 16px 14px; border-radius: 20px; background: var(--paper); box-shadow: var(--lift); font: 400 14px/1.4 var(--f);
     display: none; }
   .tag.open .more { display: block; animation: drop .3s var(--settle) both; }
   @keyframes drop { from { opacity: 0; transform: translateY(-6px); } }
   .more p { margin: 0 0 12px; }
   .acts { display: flex; gap: 6px; }
-  .more button { height: 36px; padding: 0 14px; border-radius: 18px; font: 600 13px/1 var(--f); background: var(--stone); color: var(--ink); }
-  .more .go { background: var(--ink); color: var(--milk); }
+  .more button { height: 36px; padding: 0 14px; border-radius: 18px; font: 600 13px/1 var(--f); background: var(--mist); color: var(--ink); }
+  .more .go { background: var(--brand); color: var(--on-brand); }
   @media (prefers-reduced-motion: reduce) { * { transition-duration: .01s !important; animation-duration: .01s !important; } .spin { animation-duration: 2s !important; } }
 </style>
 <div class="ring"><span>Rate this</span></div>

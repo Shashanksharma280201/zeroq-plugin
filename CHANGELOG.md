@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.8.0 (2026-12-17)
+
+- The whole of you, lit. When Zero Q recognises you in a group photo it now dims everyone else, outlines your whole body as far as the photo shows it, names it "You", and only then cuts the photo down to you. Tap "You" on any photo to see the whole picture again with exactly what was taken, and tap another face if it chose the wrong person. A new on-device model finds each whole person; when it cannot see your outline, Zero Q says the area is an estimate.
+- What Zero Q understood. Setup now ends on what it took from your photos: what you usually wear, your colours by name, what you go for and skip, what suits you, and the clothes it found. Me shows the same view.
+- Your photos are your wardrobe. The pieces you are wearing in your photos are cut out (top from shoulders to hips, bottom from hips to ankles, shoes from the feet) and added to your wardrobe. Your head-to-toe photos sit at the top of Wardrobe; tap one to see the pieces found in it. A piece the photo does not show, such as trousers in a waist-up photo, is left out.
+- Matching uses them straight away. "Wear it with what you own" on every answer, and "Wear it with" on every pick, now draw on the pieces from your photos.
+- Fewer choices on every screen. Setup is three things to do (key, photos, budget) in place of a dozen. Find it for me shows one line and three choices (piece, colour, price) in place of about forty buttons. Find is now the only place that suggests things to buy: "Find something better" on a product opens it on that kind of piece, and asking for nothing is "Surprise me". The separate Explore and brand-shop screens are gone. Wardrobe has one way to add clothes.
+- New look. Three colours, each with one job: blue for Zero Q and everything you press, lime for yes, coral for no. "Sleep on it" is deliberately plain. Answers are full lime or coral cards with ink text, in light and dark.
+- New typeface: Plus Jakarta Sans, extra bold for answers and titles. New logo: a zero with a Q's tail.
+- Sheets open above the top bar and the tab bar, so a tall one is no longer hidden behind them.
+- Up to 20 photos of you are kept (older versions quietly kept only the first 8).
+- Housekeeping: the stylesheet lost about a fifth of its lines, and code and files nothing used are gone. Browser tests now live in the repo (`e2e/`). The download grows by about 9 MB for the person and pose models.
+
 ## 0.7.0 (2026-11-26)
 
 - Find it for me. At the top of Searched, say what you are looking for: type it ("black oversized tee under 800") or tap a kind of piece, colours and a price. Zero Q looks through the stores you visit and the store open beside it, keeps what fits, and ends on one pick with its score, its reasons as ticks and crosses, and the outfit it makes with what you own. "Not for me, next" moves the next option up.

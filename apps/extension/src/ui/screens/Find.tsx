@@ -3,35 +3,35 @@ import {
   COLOR_HEX, DECISION_WORD, KIND_CHOICES, briefIsEmpty, briefLabel, briefQuery, budgetMax, decisionFor, emptyBrief, nameForHex, parseBrief,
   type Brief, type WardrobeItem,
 } from "@zq/core";
-import type { SearchedPiece } from "../../lib/discover.ts";
 import { logEvent } from "../../lib/events.ts";
-import { STORES } from "../../lib/explore.ts";
-import { ExploreCard } from "./Explore.tsx";
-import { cachedFind, dropOption, find, findStores, type FindProgress, type Found, type Option } from "../../lib/find.ts";
+import { STORES, cachedFind, dropOption, find, findStores, type FindProgress, type Found, type Option, type SearchedPiece } from "../../lib/find.ts";
 import { aiReady } from "../../lib/settings.ts";
 import { DecisionMark, FactList } from "../components/Rating.tsx";
 import { ScoreDot } from "../components/Outfit.tsx";
 import { Icon, ItemImg, Page, money, useBlobUrl, useProfile, useSettings } from "../components/kit.tsx";
 
 const PRICES = [500, 1000, 1500, 2500, 4000];
-const FIRST_KINDS = 9;
 const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+/** What a brief is called on screen. Asking for nothing in particular is "surprise me". */
+const labelOf = (b: Brief) => (briefIsEmpty(b) ? "Something new for you" : briefLabel(b));
+type Part = "what" | "colour" | "price";
 
 /**
- * Find it for me: say what you are looking for, get options from the stores
- * you visit, and end on one pick. The typed line and the choices below it are
- * two ways to say the same thing: typing "olive shirt under 1500" presses the
- * matching choices, and pressing choices needs no typing at all.
+ * Find it for me: the one place Zero Q suggests things to buy. Say what you
+ * want in a line, or set it with the three choices under the line (they are
+ * the same brief: typing "olive shirt under 1500" fills them in). Ask for
+ * nothing and it surprises you. It looks through the stores you visit and
+ * ends on one pick.
  */
-export function Find({ origin, tabId, wardrobe, onExplore }: { origin?: string; tabId?: number; wardrobe: WardrobeItem[]; onExplore: () => void }) {
+export function Find({ origin, tabId, wardrobe, start }: { origin?: string; tabId?: number; wardrobe: WardrobeItem[]; /** a brief to open with, from "Find something better" on a product */ start?: Brief }) {
   const profile = useProfile();
   const settings = useSettings();
-  const [brief, setBrief] = useState<Brief>(emptyBrief());
+  const [brief, setBrief] = useState<Brief>(start ?? emptyBrief());
   const [text, setText] = useState("");
   const [found, setFound] = useState<Found | null | undefined>(undefined);
   const [editing, setEditing] = useState(true);
-  const [allKinds, setAllKinds] = useState(false);
+  const [part, setPart] = useState<Part | null>(null);
   const [prog, setProg] = useState<FindProgress | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [stores, setStores] = useState<string[] | null>(null);
@@ -44,10 +44,11 @@ export function Find({ origin, tabId, wardrobe, onExplore }: { origin?: string; 
   useEffect(() => {
     if (profile === undefined || started.current) return;
     started.current = true;
+    const usual = budgetMax(profile?.answers.budget);
+    if (start) return setBrief((b) => ({ ...b, max: b.max ?? usual ?? undefined }));
     cachedFind().then((f) => {
       setFound(f);
       if (f) { setBrief(f.brief); setText(f.brief.words.join(" ")); setEditing(false); return; }
-      const usual = budgetMax(profile?.answers.budget);
       if (usual) setBrief((b) => ({ ...b, max: usual }));
     });
   }, [profile === undefined]);
@@ -67,15 +68,17 @@ export function Find({ origin, tabId, wardrobe, onExplore }: { origin?: string; 
   };
   const toggleColour = (c: string) => setBrief((b) => ({ ...b, colors: b.colors.includes(c) ? b.colors.filter((x) => x !== c) : [...b.colors, c].slice(-3) }));
 
-  const run = async () => {
+  const run = async (b = brief) => {
     ac.current?.abort();
     ac.current = new AbortController();
+    setBrief(b);
     setErr(null);
     setEditing(false);
+    setPart(null);
     setProg({ stage: "reading", done: 0, total: 1 });
     top.current?.scrollIntoView({ block: "start" });
     try {
-      const f = await find(brief, { origin, tabId, signal: ac.current.signal, onProgress: setProg, useAI: !!settings && aiReady(settings) });
+      const f = await find(b, { origin, tabId, signal: ac.current.signal, onProgress: setProg, useAI: !!settings && aiReady(settings) });
       setFound(f);
     } catch (e: any) {
       if (e?.name !== "AbortError") { setErr(e?.message ?? "Could not read the stores just now."); setEditing(true); }
@@ -95,64 +98,72 @@ export function Find({ origin, tabId, wardrobe, onExplore }: { origin?: string; 
 
   const line = !prog ? "" : prog.stage === "reading" ? `Reading ${prog.store ?? "your stores"} (${prog.done + 1} of ${prog.total})` : prog.stage === "choosing" ? `Looking through ${prog.total} pieces` : prog.stage === "scoring" ? `Checking the best ${prog.total} against your style` : "Choosing your pick";
   const priceChips = brief.max && !PRICES.includes(brief.max) ? [...PRICES, brief.max].sort((a, b) => a - b) : PRICES;
-  const kinds = allKinds || (brief.kind && KIND_CHOICES.findIndex((k) => k.kind === brief.kind) >= FIRST_KINDS) ? KIND_CHOICES : KIND_CHOICES.slice(0, FIRST_KINDS);
   const pick = found?.options[0];
   const rest = found?.options.slice(1) ?? [];
   const read = found?.stores.filter((s) => s.ok).map((s) => s.name) ?? [];
   const query = briefQuery(found && !editing ? found.brief : brief);
+  const noStores = stores?.length === 0;
+  const PartBtn = ({ id, label, value, children }: { id: Part; label: string; value: string; children?: React.ReactNode }) => (
+    <button type="button" className="brief-part" aria-expanded={part === id} aria-controls={`brief-${id}`} onClick={() => setPart(part === id ? null : id)}>
+      <span>{label}</span><b>{children}{value}</b><Icon.chevronRight />
+    </button>
+  );
 
   return (
-    <Page title="Find it for me" serif subtitle="Say what you want. Zero Q looks through the stores you visit and ends on one pick.">
+    <Page title="Find it for me" serif subtitle="Zero Q looks through the stores you visit and ends on one pick.">
       <div ref={top} />
       {editing ? (
-        <form className="brief" onSubmit={(e) => { e.preventDefault(); if (!briefIsEmpty(brief)) run(); }}>
+        <form className="brief" onSubmit={(e) => { e.preventDefault(); if (!noStores) run(); }}>
           <label className="brief-say">
             <Icon.search />
             <input value={text} onChange={(e) => type(e.target.value)} placeholder="black oversized tee under 800" aria-label="What are you looking for?" autoFocus enterKeyHint="search" />
           </label>
 
-          <fieldset>
-            <legend>What</legend>
-            <div className="chips wrap tight">
-              {kinds.map((k) => <button type="button" key={k.kind} className="chip" aria-pressed={brief.kind === k.kind} onClick={() => setBrief((b) => ({ ...b, kind: b.kind === k.kind ? undefined : k.kind }))}>{k.label}</button>)}
-              {kinds.length < KIND_CHOICES.length && <button type="button" className="chip more" onClick={() => setAllKinds(true)}>More</button>}
-            </div>
-          </fieldset>
+          <div className="brief-parts">
+            <PartBtn id="what" label="Piece" value={brief.kind ? KIND_CHOICES.find((k) => k.kind === brief.kind)?.label ?? cap(brief.kind) : "Any"} />
+            <PartBtn id="colour" label="Colour" value={brief.colors.length ? brief.colors.map(cap).join(", ") : "Any"}>
+              {brief.colors.map((c) => <i key={c} className="dot" style={{ background: COLOR_HEX[c] }} aria-hidden />)}
+            </PartBtn>
+            <PartBtn id="price" label="Up to" value={brief.max ? inr(brief.max) : "Any price"} />
+          </div>
 
-          <fieldset>
-            <legend>Colour{brief.colors.length > 0 && <span> {brief.colors.map(cap).join(", ")}</span>}</legend>
-            <div className="sw-row">
-              {colours.all.map((c) => (
-                <button type="button" key={c} className={`sw ${colours.mine.includes(c) ? "mine" : ""}`} aria-pressed={brief.colors.includes(c)} aria-label={`${cap(c)}${colours.mine.includes(c) ? ", one of your colours" : ""}`} title={cap(c)} style={{ "--c": COLOR_HEX[c] } as any} onClick={() => toggleColour(c)}>
-                  <Icon.tick />
-                </button>
-              ))}
+          {part === "what" && (
+            <div className="chips wrap tight brief-open" id="brief-what" role="group" aria-label="Piece">
+              {KIND_CHOICES.map((k) => <button type="button" key={k.kind} className="chip" aria-pressed={brief.kind === k.kind} onClick={() => { setBrief((b) => ({ ...b, kind: b.kind === k.kind ? undefined : k.kind })); setPart(null); }}>{k.label}</button>)}
             </div>
-            {colours.mine.length > 0 && <p className="hint sw-key"><i aria-hidden />Your colours come first</p>}
-          </fieldset>
-
-          <fieldset>
-            <legend>Price</legend>
-            <div className="chips wrap tight">
-              {priceChips.map((p) => <button type="button" key={p} className="chip" aria-pressed={brief.max === p} onClick={() => setBrief((b) => ({ ...b, max: p }))}>Under {inr(p)}</button>)}
-              <button type="button" className="chip" aria-pressed={!brief.max} onClick={() => setBrief((b) => ({ ...b, max: undefined }))}>Any</button>
+          )}
+          {part === "colour" && (
+            <div className="brief-open" id="brief-colour" role="group" aria-label="Colour, up to three">
+              <div className="sw-row">
+                {colours.all.map((c) => (
+                  <button type="button" key={c} className={`sw ${colours.mine.includes(c) ? "mine" : ""}`} aria-pressed={brief.colors.includes(c)} aria-label={`${cap(c)}${colours.mine.includes(c) ? ", one of your colours" : ""}`} title={cap(c)} style={{ "--c": COLOR_HEX[c] } as any} onClick={() => toggleColour(c)}>
+                    <Icon.tick />
+                  </button>
+                ))}
+              </div>
+              {colours.mine.length > 0 && <p className="hint sw-key"><i aria-hidden />Your colours come first</p>}
             </div>
-          </fieldset>
+          )}
+          {part === "price" && (
+            <div className="chips wrap tight brief-open" id="brief-price" role="group" aria-label="Price">
+              {priceChips.map((p) => <button type="button" key={p} className="chip" aria-pressed={brief.max === p} onClick={() => { setBrief((b) => ({ ...b, max: p })); setPart(null); }}>Under {inr(p)}</button>)}
+              <button type="button" className="chip" aria-pressed={!brief.max} onClick={() => { setBrief((b) => ({ ...b, max: undefined })); setPart(null); }}>Any</button>
+            </div>
+          )}
 
-          <button className="btn filled block" disabled={briefIsEmpty(brief) || stores?.length === 0}>{briefIsEmpty(brief) ? "Choose what you want" : `Find ${briefLabel(brief).toLowerCase()}`}</button>
+          <button className="btn filled block" disabled={noStores}>{briefIsEmpty(brief) ? "Surprise me" : `Find ${briefLabel(brief).toLowerCase()}`}</button>
           {err && <p className="error" role="alert">{err}</p>}
           {stores && (stores.length ? <p className="hint center">Looks in {stores.join(", ")}.</p> : (
             <div className="find-empty">
               <b>No stores to look in yet</b>
-              <p>Zero Q looks in the stores you have visited. Open a brand's own store and ask about one piece, then come back. Until then you can search these:</p>
-              <StoreLinks query={briefQuery(brief)} />
+              <p>Zero Q looks in the stores you have visited. Open a brand's own store and ask about one piece, then come back.</p>
             </div>
           ))}
         </form>
       ) : (
         <div className="brief-done">
           <span className="bd-sw" aria-hidden>{(found?.brief ?? brief).colors.map((c) => <i key={c} style={{ background: COLOR_HEX[c] }} />)}</span>
-          <b>{briefLabel(found && !prog ? found.brief : brief)}</b>
+          <b>{labelOf(found && !prog ? found.brief : brief)}</b>
           <button className="btn plain small" onClick={() => { ac.current?.abort(); setEditing(true); }}>Change</button>
         </div>
       )}
@@ -181,14 +192,12 @@ export function Find({ origin, tabId, wardrobe, onExplore }: { origin?: string; 
           ) : (
             <div className="find-empty">
               <b>{found.looked ? "Nothing fits that yet" : "The stores could not be read"}</b>
-              <p>{found.looked ? `Zero Q looked through ${found.looked} pieces at ${read.join(", ")}. Try another colour or a higher price, or search further:` : "Brand sites work best; big marketplaces often block this. You can search them yourself:"}</p>
+              <p>{found.looked ? `Zero Q looked through ${found.looked} pieces at ${read.join(", ")}. Try another colour or a higher price.` : "Brand sites work best; big marketplaces often block this."}</p>
+              {query && <StoreLinks query={query} />}
             </div>
           )}
-          {query && <section aria-labelledby="more-h" className="find-more"><h2 className="section" id="more-h">Search more stores</h2><StoreLinks query={query} /></section>}
         </div>
       )}
-
-      <ExploreCard onOpen={onExplore} />
     </Page>
   );
 }
@@ -247,7 +256,7 @@ function OptionRow({ o, onOpen, onDrop }: { o: Option; onOpen: () => void; onDro
   );
 }
 
-/** The same search on the big stores, opened in a new tab. Zero Q cannot read those from here; you can point at anything you like there. */
+/** Shown only when nothing was found: the same search on the big stores, opened in a new tab. Zero Q cannot read those from here; you can point at anything you like there. */
 function StoreLinks({ query }: { query: string }) {
   if (!query) return null;
   return (
@@ -275,7 +284,7 @@ export function FindBar({ onOpen }: { onOpen: () => void }) {
   return (
     <button className="find-bar" onClick={onOpen}>
       <span className="fb-ic"><Icon.search /></span>
-      <span className="fb-txt"><b>What are you looking for?</b><span>{last && n ? `${briefLabel(last.brief)}: ${n} ${n === 1 ? "option" : "options"} waiting` : "A colour, a piece, a price."}</span></span>
+      <span className="fb-txt"><b>Find it for me</b><span>{last && n ? `${labelOf(last.brief)}: ${n} ${n === 1 ? "option" : "options"} waiting` : "Say it, or get a surprise."}</span></span>
       <Icon.chevronRight />
     </button>
   );

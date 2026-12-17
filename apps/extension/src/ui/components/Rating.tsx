@@ -1,5 +1,5 @@
 import { aiReady, PROVIDER_NAME } from "../../lib/settings.ts";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { DECISION_WORD, decisionFor, deltaE, isStretchPick, mySizeFor, pageFacts, quickFacts, retrieveEvents, stretchFor, type Decision, type Fact, type FeedbackReason, type FeedbackVerdict, type ItemSnapshot, type ProductDetails, type WardrobeItem } from "@zq/core";
 import { getMemory, listEvents, logEvent } from "../../lib/events.ts";
 import { downscale, hashBlob, srcToBlob } from "../../lib/images.ts";
@@ -150,13 +150,6 @@ export function RatingPanel({
   }
 
   return <RatingResult r={rating} profile={profile} wardrobe={wardrobe} onTryOn={onTryOn} onRedo={() => setNonce((n) => n + 1)} ctx={{ ...ctx, url }} stretchOn={settings.stretchPicks} details={product?.details} />;
-}
-
-/** The colour field's ink: dark on light colours, light on dark ones. */
-export function fieldInk(hex: string): { ink: string; soft: string } {
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
-  const L = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  return L > 0.32 ? { ink: "#141210", soft: "rgba(20,18,16,.72)" } : { ink: "#fbf8f2", soft: "rgba(251,248,242,.78)" };
 }
 
 const PART_SHORT: Record<string, string> = { colour: "colour", style: "style", shape: "shape", wardrobe: "wardrobe", occasion: "occasion" };

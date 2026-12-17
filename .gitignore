@@ -5,3 +5,5 @@ data
 *.log
 dist-firefox
 dist-safari
+e2e/.photos/
+e2e/out/

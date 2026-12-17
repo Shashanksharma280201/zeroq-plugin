@@ -73,7 +73,7 @@ export async function analyse(tabId: number, product: DetectedProduct | null) {
   const check = product ? checkProduct(classifyProduct(product), wardrobe) : null;
   const state: TabState = { product, check };
   await chrome.storage.session.set({ [tabKey(tabId)]: state });
-  if (product) noteView(tabId, product).catch(() => {});
+  if (product) noteView(product).catch(() => {});
   const summary = summarise(check, wardrobe.length);
   await setBadge(tabId, product ? summary.tone : null, check);
   return summary;
@@ -202,14 +202,15 @@ chrome.runtime.onConnect.addListener((port) => {
   });
 });
 
-let fontB64: Promise<string> | null = null;
-function pageFont(): Promise<string> {
-  fontB64 ??= fetch(chrome.runtime.getURL("fonts/bricolage-grotesque-latin-opsz-normal.woff2")).then((r) => r.arrayBuffer()).then((buf) => {
+/** Zero Q's typeface as base64, for the page overlays: the main file, then the one that holds the rupee sign. */
+let fontB64: Promise<string[]> | null = null;
+function pageFont(): Promise<string[]> {
+  fontB64 ??= Promise.all(["latin", "rupee"].map((part) => fetch(chrome.runtime.getURL(`fonts/plus-jakarta-sans-${part}-wght-normal.woff2`)).then((r) => r.arrayBuffer()).then((buf) => {
     const a = new Uint8Array(buf);
     let s = "";
     for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode(...a.subarray(i, i + 0x8000));
     return btoa(s);
-  });
+  })));
   return fontB64;
 }
 
@@ -349,7 +350,7 @@ ch.onmessage = async () => {
 // ---------- memory and sync ----------
 
 /** One product_viewed per product per day. */
-async function noteView(tabId: number, p: DetectedProduct) {
+async function noteView(p: DetectedProduct) {
   const itemKey = itemKeyOf(p.url);
   const k = `viewed:${itemKey}:${new Date().toISOString().slice(0, 10)}`;
   if ((await chrome.storage.session.get(k))[k]) return;

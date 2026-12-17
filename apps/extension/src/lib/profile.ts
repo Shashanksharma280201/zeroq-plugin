@@ -4,28 +4,15 @@ import {
 } from "@zq/core";
 import { logEvent, outfitPhotoHashes } from "./events.ts";
 import { askAI, imagePart, parseJson, type Content } from "./ai.ts";
-import { getBlob, putBlob, deleteBlob } from "./db.ts";
+import { OUTFIT_MAX, getBlob, putBlob, deleteBlob } from "./db.ts";
 import { downscale } from "./images.ts";
 
 /**
- * Your style profile. Built once by Claude from 5 photos of outfits you love
- * plus a few taps, then used for every rating. Stored only in this browser.
+ * The style engine: reads your photos once and writes down what it understood
+ * (your colours, what you usually wear, the cuts that suit you, and each piece
+ * of clothing it can see on you). Every later answer is checked against it.
+ * Stored only in this browser.
  */
-export interface Avatar {
-  skin: string;
-  hair: string;
-  hairStyle: "buzz" | "short" | "wavy" | "long" | "bun" | "curly" | "covered";
-  facialHair: "none" | "stubble" | "beard";
-  glasses: boolean;
-  build: "slim" | "average" | "athletic" | "broad" | "curvy";
-  height: "short" | "average" | "tall";
-  top: string;
-  bottom: string;
-  shoes: string;
-  topStyle: "tee" | "shirt" | "kurta" | "jacket";
-  bottomStyle: "trousers" | "jeans" | "skirt" | "shorts";
-}
-
 export interface StyleProfile {
   /** "You dress like..." two or three sentences, second person */
   summary: string;
@@ -36,13 +23,14 @@ export interface StyleProfile {
   undertone: "warm" | "cool" | "neutral";
   likes: string[];
   dislikes: string[];
+  /** what you usually wear, as short lines: "Relaxed shirts over straight jeans" */
+  wears: string[];
   /** Neutral, kind description of frame, e.g. "Tall with long legs" */
   frame: string;
   /** What flatters that frame */
   flatters: string[];
   fits: string[];
   formality: { usual: number; range: [number, number] };
-  avatar: Avatar;
   answers: Answers;
   createdAt: string;
   /** last change, used to pick the newest profile across synced browsers */
@@ -50,18 +38,29 @@ export interface StyleProfile {
   photoCount: number;
 }
 
+/** A piece of clothing seen on you in one of your photos. */
+export interface SeenPiece {
+  /** which photo it shows best in, counting from 0 */
+  photo: number;
+  name: string;
+  category: Category;
+  kind?: string;
+  colors: string[];
+  hex?: string;
+  pattern?: string;
+  formality: number;
+}
+
 export interface Swatch {
   name: string;
   hex: string;
 }
 
+/** The few things photos cannot tell. */
 export interface Answers {
-  shopFor: string[];
   budget?: string;
   never?: string;
   useFrame: boolean;
-  /** looks you tapped as yours during setup */
-  looks?: string[];
   /** your usual sizes, so Zero Q can say whether yours is in stock */
   sizes?: MySizes;
 }
@@ -100,13 +99,7 @@ export async function getProfile(): Promise<StyleProfile | null> {
   return normalizeProfile(s.profile);
 }
 
-export const DEFAULT_AVATAR: Avatar = {
-  skin: "#c69c7d", hair: "#2a211c", hairStyle: "short", facialHair: "none", glasses: false, build: "average", height: "average",
-  top: "#2b3550", bottom: "#c9b99a", shoes: "#f2f0ea", topStyle: "tee", bottomStyle: "trousers",
-};
-
 const HEXRE = /^#[0-9a-f]{6}$/i;
-const oneOf = <T extends string>(v: unknown, ok: readonly T[], d: T): T => (ok.includes(v as T) ? (v as T) : d);
 
 /**
  * Profiles saved by older versions, cut-off AI answers or another browser can
@@ -114,13 +107,13 @@ const oneOf = <T extends string>(v: unknown, ok: readonly T[], d: T): T => (ok.i
  */
 export function normalizeProfile(raw: any): StyleProfile | null {
   if (!raw || typeof raw !== "object") return null;
-  const av = raw.avatar && typeof raw.avatar === "object" ? raw.avatar : {};
   const hex = (v: unknown, d: string) => (typeof v === "string" && HEXRE.test(v) ? v : d);
   const swatches = (v: unknown) => (Array.isArray(v) ? v.filter((x: any) => x && typeof x.hex === "string").map((x: any) => ({ name: String(x.name ?? ""), hex: hex(x.hex, "#999999") })) : []);
   const strings = (v: unknown) => (Array.isArray(v) ? v.map(String) : []);
   const range = Array.isArray(raw.formality?.range) && raw.formality.range.length === 2 ? raw.formality.range.map(Number) : [2, 4];
+  const { avatar: _drawn, ...kept } = raw; // older profiles carried a drawn avatar; photos replaced it
   return {
-    ...raw,
+    ...kept,
     styleName: String(raw.styleName ?? "Your style"),
     summary: String(raw.summary ?? ""),
     styleWords: strings(raw.styleWords),
@@ -130,21 +123,8 @@ export function normalizeProfile(raw: any): StyleProfile | null {
     flatters: strings(raw.flatters),
     fits: strings(raw.fits),
     formality: { usual: Number(raw.formality?.usual) || 3, range: range as [number, number] },
-    answers: { shopFor: strings(raw.answers?.shopFor), useFrame: raw.answers?.useFrame !== false, ...raw.answers, ...(Array.isArray(raw.answers?.shopFor) ? {} : { shopFor: [] }) },
-    avatar: {
-      skin: hex(av.skin, DEFAULT_AVATAR.skin),
-      hair: hex(av.hair, DEFAULT_AVATAR.hair),
-      hairStyle: oneOf(av.hairStyle, ["buzz", "short", "wavy", "long", "bun", "curly", "covered"] as const, DEFAULT_AVATAR.hairStyle),
-      facialHair: oneOf(av.facialHair, ["none", "stubble", "beard"] as const, "none"),
-      glasses: !!av.glasses,
-      build: oneOf(av.build, ["slim", "average", "athletic", "broad", "curvy"] as const, "average"),
-      height: oneOf(av.height, ["short", "average", "tall"] as const, "average"),
-      top: hex(av.top, DEFAULT_AVATAR.top),
-      bottom: hex(av.bottom, DEFAULT_AVATAR.bottom),
-      shoes: hex(av.shoes, DEFAULT_AVATAR.shoes),
-      topStyle: oneOf(av.topStyle, ["tee", "shirt", "kurta", "jacket"] as const, "tee"),
-      bottomStyle: oneOf(av.bottomStyle, ["trousers", "jeans", "skirt", "shorts"] as const, "trousers"),
-    },
+    wears: strings(raw.wears),
+    answers: { budget: raw.answers?.budget, never: raw.answers?.never, sizes: raw.answers?.sizes, useFrame: raw.answers?.useFrame !== false },
   } as StyleProfile;
 }
 export async function saveProfile(p: StyleProfile): Promise<void> {
@@ -154,7 +134,7 @@ export async function saveProfile(p: StyleProfile): Promise<void> {
 }
 export async function clearProfile(): Promise<void> {
   await chrome.storage.local.remove("profile");
-  for (let i = 0; i < 8; i++) await deleteBlob(`outfit:${i}`);
+  for (let i = 0; i < OUTFIT_MAX; i++) await deleteBlob(`outfit:${i}`);
   await deleteBlob("me:portrait");
   await logEvent("profile_built", { profile: null, photos: [] });
 }
@@ -165,12 +145,16 @@ export function onProfile(fn: (p: StyleProfile | null) => void): () => void {
   chrome.storage.onChanged.addListener(h);
   return () => chrome.storage.onChanged.removeListener(h);
 }
+/** Saves your photos (already cropped to you) in order, replacing the ones kept before. */
 export async function saveOutfitPhotos(files: Blob[]) {
-  for (let i = 0; i < files.length; i++) await putBlob(`outfit:${i}`, await downscale(files[i], 1024));
+  for (let i = 0; i < OUTFIT_MAX; i++) {
+    if (files[i]) await putBlob(`outfit:${i}`, await downscale(files[i], 1024));
+    else await deleteBlob(`outfit:${i}`);
+  }
 }
 export async function getOutfitPhotos(): Promise<Blob[]> {
   const out: Blob[] = [];
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < OUTFIT_MAX; i++) {
     const b = await getBlob(`outfit:${i}`);
     if (b) out.push(b);
   }
@@ -186,7 +170,7 @@ Rules:
 - Infer, do not interrogate: they should feel understood without being asked about their body.
 - Reply with JSON only.`;
 
-export async function buildProfile(photos: Blob[], answers: Answers): Promise<StyleProfile> {
+export async function buildProfile(photos: Blob[], answers: Answers): Promise<{ profile: StyleProfile; pieces: SeenPiece[] }> {
   const content: Content[] = [];
   for (const [i, p] of photos.entries()) {
     content.push({ type: "text", text: `Outfit ${i + 1}:` });
@@ -194,14 +178,15 @@ export async function buildProfile(photos: Blob[], answers: Answers): Promise<St
   }
   content.push({
     type: "text",
-    text: `These are my ${photos.length} favourite outfits.
-I mostly shop for: ${answers.shopFor.join(", ") || "not said"}. Usual budget per piece: ${answers.budget || "not said"}. I never wear: ${answers.never || "not said"}.${answers.looks?.length ? ` Looks I picked as mine: ${answers.looks.join(", ")}.` : ""}
+    text: `These are ${photos.length} photos of me in outfits I like wearing. In a photo with other people, I am the person the photo is cropped to.
+Usual budget per piece: ${answers.budget || "not said"}. I never wear: ${answers.never || "not said"}.
 
 Return JSON with exactly these keys:
 {
  "styleName": 2 to 4 words naming my style, sentence case,
  "summary": 2 sentences on how I dress and why it works,
  "styleWords": 3 to 5 single words,
+ "wears": 3 short lines on what I usually wear, each a combination you can see more than once (for example "Relaxed shirts over straight jeans"),
  "palette": {"best": up to 6 {"name","hex"} colours I wear well or should try, "avoid": up to 3 {"name","hex"} that would wash me out or fight my look},
  "undertone": "warm" | "cool" | "neutral",
  "likes": 3 to 5 short phrases (fits, fabrics, details I keep choosing),
@@ -210,11 +195,41 @@ Return JSON with exactly these keys:
  "flatters": 3 short phrases on cuts and proportions that suit my frame,
  "fits": 2 or 3 short phrases on how I like clothes to fit,
  "formality": {"usual": 1-5, "range": [min, max]} where 1 lounge, 3 smart casual, 5 formal,
- "avatar": {"skin": hex close to my skin tone, "hair": hex, "hairStyle": buzz|short|wavy|long|bun|curly|covered, "facialHair": none|stubble|beard, "glasses": true|false, "build": slim|average|athletic|broad|curvy, "height": short|average|tall, "top": hex of my signature top colour, "bottom": hex, "shoes": hex, "topStyle": tee|shirt|kurta|jacket, "bottomStyle": trousers|jeans|skirt|shorts}
+ "pieces": up to ${PIECES_MAX} different pieces of clothing I am wearing across the photos. List each piece once, from the photo where it shows best; the same piece in two photos is one piece. Only what I am wearing: no bags, jewellery or other people's clothes. Each is {"photo": the outfit number, "name": colour then kind, like "Olive overshirt", "category": top|bottom|one-piece|outerwear|footwear, "kind": one or two words, "colors": 1 or 2 plain colour names, "hex": its main colour, "pattern": solid|striped|checked|printed|textured, "formality": 1-5}
 }`,
   });
-  const raw = parseJson<any>(await askAI(PROFILER, content, { maxTokens: 4000, json: true }));
-  return normaliseProfile(raw, answers, photos.length);
+  const raw = parseJson<any>(await askAI(PROFILER, content, { maxTokens: 6000, json: true }));
+  return { profile: normaliseProfile(raw, answers, photos.length), pieces: seenPieces(raw.pieces, photos.length) };
+}
+
+const PIECES_MAX = 14;
+const WORN: readonly Category[] = ["top", "bottom", "one-piece", "outerwear", "footwear"];
+
+/** Tidies the pieces the AI listed: real categories, real photo numbers, no repeats. */
+export function seenPieces(raw: unknown, photoCount: number): SeenPiece[] {
+  if (!Array.isArray(raw)) return [];
+  const out: SeenPiece[] = [];
+  const seen = new Set<string>();
+  for (const r of raw) {
+    const photo = Math.round(Number(r?.photo)) - 1;
+    const name = String(r?.name ?? "").trim();
+    if (!name || !WORN.includes(r?.category) || !(photo >= 0 && photo < photoCount)) continue;
+    const key = `${r.category}|${name.toLowerCase()}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const said = Array.isArray(r.colors) ? r.colors.map((c: unknown) => String(c).toLowerCase().trim()).filter(Boolean) : [];
+    const colors = guessColors(`${said.join(" ")} ${name}`);
+    out.push({
+      photo, name, category: r.category,
+      kind: typeof r.kind === "string" && r.kind.trim() ? r.kind.trim().toLowerCase() : guessKind(name).kind,
+      colors: colors.length ? colors.slice(0, 2) : said.slice(0, 2),
+      hex: hex(r.hex, "") || undefined,
+      pattern: typeof r.pattern === "string" ? r.pattern.toLowerCase() : undefined,
+      formality: clamp(r.formality, 1, 5, 2),
+    });
+    if (out.length >= PIECES_MAX) break;
+  }
+  return out;
 }
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -226,7 +241,6 @@ const swatches = (v: any, n: number): Swatch[] =>
 const clamp = (n: any, lo: number, hi: number, d: number) => (Number.isFinite(Number(n)) ? Math.max(lo, Math.min(hi, Math.round(Number(n)))) : d);
 
 export function normaliseProfile(r: any, answers: Answers, photoCount: number): StyleProfile {
-  const a = r.avatar ?? {};
   const range = Array.isArray(r.formality?.range) ? r.formality.range : [2, 4];
   return {
     styleName: String(r.styleName ?? "Your style"),
@@ -236,24 +250,11 @@ export function normaliseProfile(r: any, answers: Answers, photoCount: number): 
     undertone: pick(r.undertone, ["warm", "cool", "neutral"] as const, "neutral"),
     likes: list(r.likes, 5),
     dislikes: list(r.dislikes, 4),
+    wears: list(r.wears, 3),
     frame: String(r.frame ?? ""),
     flatters: list(r.flatters, 3),
     fits: list(r.fits, 3),
     formality: { usual: clamp(r.formality?.usual, 1, 5, 3), range: [clamp(range[0], 1, 5, 2), clamp(range[1], 1, 5, 4)] },
-    avatar: {
-      skin: hex(a.skin, "#c99a78"),
-      hair: hex(a.hair, "#2b211c"),
-      hairStyle: pick(a.hairStyle, ["buzz", "short", "wavy", "long", "bun", "curly", "covered"] as const, "short"),
-      facialHair: pick(a.facialHair, ["none", "stubble", "beard"] as const, "none"),
-      glasses: a.glasses === true,
-      build: pick(a.build, ["slim", "average", "athletic", "broad", "curvy"] as const, "average"),
-      height: pick(a.height, ["short", "average", "tall"] as const, "average"),
-      top: hex(a.top, "#2c3e66"),
-      bottom: hex(a.bottom, "#cdb894"),
-      shoes: hex(a.shoes, "#f2f2f2"),
-      topStyle: pick(a.topStyle, ["tee", "shirt", "kurta", "jacket"] as const, "shirt"),
-      bottomStyle: pick(a.bottomStyle, ["trousers", "jeans", "skirt", "shorts"] as const, "trousers"),
-    },
     answers,
     createdAt: new Date().toISOString(),
     photoCount,

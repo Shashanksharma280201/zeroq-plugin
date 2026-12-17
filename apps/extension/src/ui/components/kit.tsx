@@ -1,7 +1,7 @@
 import { getMemory, onEvents } from "../../lib/events.ts";
 import type { TasteMemory } from "@zq/core";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { flushSync } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import type { WardrobeItem } from "@zq/core";
 import { getBlob, listItems, onChange } from "../../lib/db.ts";
 import { getSettings, onSettings, type Settings } from "../../lib/settings.ts";
@@ -126,17 +126,22 @@ export function ItemImg({ item, className }: { item: WardrobeItem; className?: s
 export function transition(fn: () => void) {
   const d = document as any;
   if (!d.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return fn();
-  d.startViewTransition(() => flushSync(fn));
+  const t = d.startViewTransition(() => flushSync(fn));
+  // On a slow computer the browser may give up on the animation. The change itself has still happened.
+  for (const p of [t.ready, t.finished, t.updateCallbackDone]) p?.catch?.(() => {});
 }
 
 // ---------- page with large title ----------
 
 /** The Zero Q mark: a Q drawn as one ring and a short stroke. */
+/** The logo: a zero with a Q's tail, on Zero Q's blue. The same drawing as static/icons/logo.svg. */
 export function ZQMark({ size = 22 }: { size?: number }) {
   return (
-    <svg className="zq-mark" viewBox="0 0 24 24" width={size} height={size} aria-hidden fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round">
-      <circle cx="11" cy="11" r="7.5" />
-      <path d="M15.6 15.6 20.5 20.5" />
+    <svg className="zq-mark" viewBox="0 0 64 64" width={size} height={size} aria-hidden fill="none">
+      <rect width="64" height="64" rx="15" fill="#2B4BFF" />
+      <circle cx="30" cy="30" r="14" stroke="#fff" strokeWidth={7.5} />
+      <path d="M36 36 49.5 49.5" stroke="#2B4BFF" strokeWidth={13} strokeLinecap="round" />
+      <path d="M38.5 38.5 49 49" stroke="#C9F23D" strokeWidth={7.5} strokeLinecap="round" />
     </svg>
   );
 }
@@ -144,31 +149,17 @@ export function ZQMark({ size = 22 }: { size?: number }) {
 /** Inside another screen (Today within Wardrobe): no big title, just the content. */
 export const Embedded = createContext(false);
 
-export function Page({ title, serif, subtitle, trailing, children }: { title: string; serif?: boolean; subtitle?: ReactNode; trailing?: ReactNode; children: ReactNode }) {
+export function Page({ title, serif, subtitle, trailing, children }: { title: string; serif?: boolean; subtitle?: ReactNode; /** the page's one action, shown beside its title */ trailing?: ReactNode; children: ReactNode }) {
   if (useContext(Embedded)) return <div className="embedded">{children}</div>;
-  const sentinel = useRef<HTMLDivElement>(null);
-  const [scrolled, setScrolled] = useState(false);
-  useEffect(() => {
-    const el = sentinel.current;
-    if (!el) return;
-    const io = new IntersectionObserver(([e]) => setScrolled(!e.isIntersecting), { threshold: 0 });
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
   return (
-    <>
-      <div className={`navbar ${scrolled ? "scrolled" : ""}`}>
-        <span />
-        <span className="small-title" aria-hidden={!scrolled}>{title}</span>
-        <span className="trail">{trailing}</span>
-      </div>
-      <div className="content">
+    <div className="content">
+      <div className="page-head">
         <h1 className={serif ? "greeting" : "large-title"}>{title}</h1>
-        <div ref={sentinel} style={{ height: 1, marginTop: -1 }} />
-        {subtitle && <p className="subtitle">{subtitle}</p>}
-        {children}
+        {trailing}
       </div>
-    </>
+      {subtitle && <p className="subtitle">{subtitle}</p>}
+      {children}
+    </div>
   );
 }
 
@@ -243,7 +234,8 @@ export function Sheet({ open, onClose, title, right, children }: { open: boolean
   }, [onClose]);
 
   if (!mounted) return null;
-  return (
+  // On the page's own layer, so a tall sheet covers the top bar and the tab bar instead of sliding under them.
+  return createPortal(
     <>
       <div className={`backdrop ${shown ? "on" : ""}`} onClick={onClose} />
       <div ref={ref} className={`sheet ${shown ? "on" : ""}`} role="dialog" aria-modal="true" aria-label={title}>
@@ -257,7 +249,8 @@ export function Sheet({ open, onClose, title, right, children }: { open: boolean
         </div>
         <div className="sheet-body">{children}</div>
       </div>
-    </>
+    </>,
+    document.body,
   );
 }
 

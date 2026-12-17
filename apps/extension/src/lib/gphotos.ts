@@ -36,8 +36,6 @@ export async function photosStatus(): Promise<PhotosStatus> {
   return (await getSettings()).photosConnected ? "connected" : "ready";
 }
 
-export const googlePhotosAvailable = async () => ["ready", "connected"].includes(await photosStatus());
-
 /** The address Google's permission screen is opened at. */
 export function authUrl(client: string, redirect: string, silent = false): string {
   const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");

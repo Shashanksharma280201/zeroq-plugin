@@ -1,6 +1,6 @@
 import { aiReady } from "../../lib/settings.ts";
 import { useEffect, useMemo, useState } from "react";
-import { checkProduct, classifyProduct, type DetectedProduct, type ProductCheck, type WardrobeItem } from "@zq/core";
+import { KIND_CHOICES, checkProduct, classifyProduct, emptyBrief, type Brief, type DetectedProduct, type ProductCheck, type WardrobeItem } from "@zq/core";
 import { productTake } from "../../lib/ai.ts";
 import { addItem } from "../../lib/db.ts";
 import { srcToBlob } from "../../lib/images.ts";
@@ -8,7 +8,6 @@ import type { Pick, TabState } from "../../lib/messages.ts";
 import type { StyleProfile } from "../../lib/profile.ts";
 import { RatingPanel, cachedRating, snapshotOf } from "../components/Rating.tsx";
 import { itemKeyOf, logEvent } from "../../lib/events.ts";
-import { BrandShop } from "./BrandShop.tsx";
 import { canTryOn } from "../../lib/vto.ts";
 import { Icon, ItemImg, Page, ZQMark, money, useHud, useSettings } from "../components/kit.tsx";
 
@@ -73,11 +72,9 @@ const takeCache = new Map<string, string>();
 
 type TryOnGarment = { src: string; category: ProductCheck["product"]["category"]; name: string; hex?: string; itemKey?: string };
 
-export function ThisItem({ wardrobe, profile, onTryOn, goWardrobe, goStyle }: { wardrobe: WardrobeItem[]; profile: StyleProfile | null | undefined; onTryOn: (g: TryOnGarment) => void; goWardrobe: () => void; goStyle: () => void }) {
+export function ThisItem({ wardrobe, profile, onTryOn, onFind, goWardrobe, goStyle }: { wardrobe: WardrobeItem[]; profile: StyleProfile | null | undefined; onTryOn: (g: TryOnGarment) => void; /** opens Find it for me, starting from this kind of piece */ onFind: (b: Brief) => void; goWardrobe: () => void; goStyle: () => void }) {
   const { product, pick, tabId, loading, recheck, clearPick } = useActiveProduct();
   const [showPick, setShowPick] = useState(true);
-  const [shopping, setShopping] = useState<{ origin: string; selected: DetectedProduct | null } | null>(null);
-  useEffect(() => setShopping(null), [tabId]);
   useEffect(() => setShowPick(true), [pick?.at]);
   const settings = useSettings();
   const hud = useHud();
@@ -108,12 +105,6 @@ export function ThisItem({ wardrobe, profile, onTryOn, goWardrobe, goStyle }: { 
     };
   }, [check?.product.url, wardrobe.length, aiReady(settings), !!profile]);
 
-  if (shopping) {
-    return <BrandShop origin={shopping.origin} tabId={tabId} selected={shopping.selected} profile={profile} wardrobe={wardrobe} onBack={() => setShopping(null)} />;
-  }
-
-  const originOf = (u: string) => { try { return new URL(u).origin; } catch { return null; } };
-
   if (pick && showPick) {
     const host = (() => { try { return new URL(pick.url).hostname.replace(/^www\./, ""); } catch { return ""; } })();
     return (
@@ -131,11 +122,9 @@ export function ThisItem({ wardrobe, profile, onTryOn, goWardrobe, goStyle }: { 
           <RatingPanel key={`rate-${pick.src}`} src={pick.src} more={pick.more} title={pick.title} url={pick.url} hint={pick.alt} profile={profile} wardrobe={wardrobe} tabId={tabId}
             ctx={{ itemKey: itemKeyOf(pick.url, pick.src), brand: host }}
             goStyle={goStyle} onTryOn={(category) => onTryOn({ src: pick.src, category: category as any, name: pick.alt || "this item", hex: cachedRating(pick.src)?.item.hex, itemKey: itemKeyOf(pick.url, pick.src) })} />
-          {originOf(pick.url)?.startsWith("http") && (
-            <button className="find-better" onClick={() => setShopping({ origin: originOf(pick.url)!, selected: { name: pick.alt || "This item", url: pick.url, images: [pick.src], via: "open-graph" } })}>
-              <span>Find better on {host}</span><span className="chev" aria-hidden>›</span>
-            </button>
-          )}
+          <button className="find-better" onClick={() => onFind(emptyBrief())}>
+            <span>Find something better</span><span className="chev" aria-hidden>›</span>
+          </button>
           <p className="hint" style={{ margin: "0 4px 24px" }}>Rate another: right-click any photo, or press <kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>X</kbd> and click it.</p>
         </div>
       </div>
@@ -211,7 +200,7 @@ export function ThisItem({ wardrobe, profile, onTryOn, goWardrobe, goStyle }: { 
   const dup = check.duplicates[0];
 
   const pairsRail = check.pairs.length > 0 && (
-    <div className="rail">
+    <div className="rail" role="group" aria-label="Pieces you own that go with it" tabIndex={0}>
       {check.pairs.map((m) => (
         <div className="pair" key={m.item.id}>
           <div className="pair-imgs">
@@ -247,7 +236,7 @@ export function ThisItem({ wardrobe, profile, onTryOn, goWardrobe, goStyle }: { 
             <RatingPanel key={`rate-${p.images[0]}`} src={p.images[0]} more={p.images.slice(1, 4)} title={p.name} url={p.url} hint={[p.brand, p.name].filter(Boolean).join(" ")} profile={profile} wardrobe={others} tabId={tabId}
               ctx={ctx} goStyle={goStyle} product={p} />
             <div className="wcheck">
-              <h2 className="section">{owned ? "It's in your wardrobe" : "With your wardrobe"}</h2>
+              <h2 className="section">{owned ? "It's in your wardrobe" : "Wear it with what you own"}</h2>
               {others.length > 0 && <span className="meta">{check.pairs.length} {check.pairs.length === 1 ? "pairing" : "pairings"}, {check.duplicates.length} {check.duplicates.length === 1 ? "look-alike" : "look-alikes"}</span>}
             </div>
             {dup && !owned && (
@@ -301,8 +290,8 @@ export function ThisItem({ wardrobe, profile, onTryOn, goWardrobe, goStyle }: { 
           </>
         )}
 
-        <button className="find-better" onClick={() => setShopping({ origin: new URL(p.url).origin, selected: product })}>
-          <span>Find better on {p.brand || host}</span><span className="chev" aria-hidden>›</span>
+        <button className="find-better" onClick={() => onFind({ ...emptyBrief(), kind: KIND_CHOICES.some((k) => k.kind === p.kind) ? p.kind : undefined })}>
+          <span>Find something better</span><span className="chev" aria-hidden>›</span>
         </button>
 
         {wardrobe.length < 10 && (

@@ -62,6 +62,7 @@ function manifestFor(target) {
  * The face models that find you in group photos. They ship inside the
  * extension, so finding you works offline and no photo leaves the browser for it.
  */
+/** The person and pose models live in static/models and are copied with the rest of static. */
 const FACE_MODELS = ["ssd_mobilenetv1_model", "face_landmark_68_model", "face_recognition_model"];
 const need = createRequire(import.meta.url);
 const faceModelDir = join(dirname(need.resolve("@vladmandic/face-api/package.json")), "model");
@@ -86,6 +87,10 @@ async function build(target) {
     "face-api, by Vladimir Mandic, based on face-api.js by Vincent Muehler. MIT licence (see LICENSE-face-api.txt).",
     "https://github.com/vladmandic/face-api",
     "",
+    "The person and pose models (centernet, movenet-lightning) are the copies packaged in Human by Vladimir Mandic. MIT licence: see LICENSE-human.txt.",
+    "https://github.com/vladmandic/human",
+    "MoveNet is by Google LLC, Apache License 2.0. CenterNet (MobileNet v3 backbone) is by its authors; see the Human wiki, Models and Credits.",
+    "",
     "TensorFlow.js, by Google LLC. Apache License 2.0.",
     "https://github.com/tensorflow/tfjs",
     "https://www.apache.org/licenses/LICENSE-2.0",
@@ -93,7 +98,7 @@ async function build(target) {
   ].join("\n"));
   writeFileSync(`${out}/manifest.json`, JSON.stringify(manifestFor(target), null, 2));
   const ctx = await esbuild.context({
-    entryPoints: { background: "src/background.ts", content: "src/content.ts", ui: "src/ui/main.tsx", faces: "src/faces-worker.ts" },
+    entryPoints: { background: "src/background.ts", content: "src/content.ts", ui: "src/ui/main.tsx", vision: "src/vision-worker.ts" },
     outdir: out,
     bundle: true,
     format: "iife",

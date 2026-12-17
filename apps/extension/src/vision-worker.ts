@@ -1,30 +1,53 @@
 /**
- * Finds faces in a photo and measures each one, on this device.
+ * The vision engine: everything Zero Q sees in a photo of you, worked out on
+ * this device.
+ *
+ *   faces   where each face is, and 128 numbers per face that say how alike two
+ *           faces are (used to tell which person is you)
+ *   people  the box around each whole person, as far as the photo shows them
+ *   pose    for one person: shoulders, hips, knees and ankles, so the photo can
+ *           be cut into top, bottom and shoes
  *
  * Runs in a worker so the page stays smooth. Nothing here touches the network:
- * the models ship inside the extension, and photos never leave the browser for
- * this step. The measurements (128 numbers per face) only say how alike two
- * faces are. They are kept in memory while photos are being added and are
- * never saved.
+ * the models ship inside the extension and photos never leave the browser for
+ * this step. Face measurements stay in memory and are never saved.
  */
 import * as faceapi from "@vladmandic/face-api";
 
+type Box = [number, number, number, number];
 export interface WorkerFace {
   /** face box as fractions of the photo: left, top, right, bottom */
-  box: [number, number, number, number];
+  box: Box;
   score: number;
   d: Float32Array;
 }
-export type FacesRequest = { id: number; blob: Blob } | { id: number; warm: true };
-export type FacesReply = { id: number; ok: true; faces: WorkerFace[]; w: number; h: number; ms: number; backend: string } | { id: number; ok: false; error: string };
+export interface WorkerPerson {
+  /** the whole person as the photo shows them, as fractions of the photo */
+  box: Box;
+  score: number;
+}
+/** One body point: x and y as fractions of the photo, and how sure the model is (0 to 1). */
+export type WorkerPoint = [number, number, number];
+export type VisionRequest = { id: number; blob: Blob } | { id: number; warm: true } | { id: number; blob: Blob; pose: Box };
+export type VisionReply =
+  | { id: number; ok: true; faces: WorkerFace[]; people: WorkerPerson[]; w: number; h: number; ms: number; backend: string; tried?: string[] }
+  | { id: number; ok: true; points: WorkerPoint[]; ms: number }
+  | { id: number; ok: false; error: string };
 
 const MAX_SIDE = 1600;
 /** Photos wider than this get a second, closer look in tiles, so small faces at the back of a group are found. */
 const TILE_FROM = 900;
 const MIN_SCORE = 0.35;
 
+const PERSON_SIDE = 512;
+const POSE_SIDE = 192;
+const MIN_PERSON = 0.3;
+
 const tf = faceapi.tf as any;
 let ready: Promise<string> | null = null;
+let personModel: any = null;
+let poseModel: Promise<any> | null = null;
+const modelUrl = (name: string) => new URL(`/models/${name}.json`, self.location.href).href;
 
 /** A real graphics chip is fastest. Without one, WebAssembly is far quicker than drawing in software. */
 function hasGraphicsChip(): boolean {
@@ -83,6 +106,7 @@ function start(): Promise<string> {
       faceapi.nets.ssdMobilenetv1.loadFromUri(base),
       faceapi.nets.faceLandmark68Net.loadFromUri(base),
       faceapi.nets.faceRecognitionNet.loadFromUri(base),
+      tf.loadGraphModel(modelUrl("centernet")).then((m: any) => { personModel = m; }),
     ]);
     return backend;
   })();
@@ -115,7 +139,8 @@ function overlap(a: Found, b: Found): number {
   return inter / Math.min(a.w * a.h, b.w * b.h);
 }
 
-async function read(blob: Blob): Promise<{ faces: WorkerFace[]; w: number; h: number }> {
+/** Draws the photo once, at a size the models can work with. */
+async function draw(blob: Blob) {
   const bmp = await createImageBitmap(blob);
   const scale = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height));
   const full = { w: bmp.width, h: bmp.height };
@@ -126,6 +151,64 @@ async function read(blob: Blob): Promise<{ faces: WorkerFace[]; w: number; h: nu
   ctx.fillRect(0, 0, w, h);
   ctx.drawImage(bmp, 0, 0, w, h);
   bmp.close();
+  return { canvas, ctx, w, h, full };
+}
+
+const unit = (n: number) => Math.min(1, Math.max(0, n));
+const iou = (a: Box, b: Box) => {
+  const inter = Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+  return inter / ((a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter || 1);
+};
+
+/** Every whole person in the photo. The detector sees the photo squeezed to a square, so its boxes are already fractions. */
+async function findPeople(ctx: OffscreenCanvasRenderingContext2D, w: number, h: number): Promise<WorkerPerson[]> {
+  if (!personModel) return [];
+  const out = tf.tidy(() => {
+    const img = tf.browser.fromPixels(ctx.getImageData(0, 0, w, h));
+    const sq = tf.expandDims(tf.image.resizeBilinear(img, [PERSON_SIDE, PERSON_SIDE]), 0);
+    return personModel.execute(sq, ["tower_0/detections"]);
+  });
+  const rows: number[][] = (await out.array())[0];
+  out.dispose();
+  const found = rows
+    .filter((r) => Math.round(r[5]) === 0 && r[4] >= MIN_PERSON) // class 0 is "person"
+    .map((r) => ({ box: [unit(r[0] / PERSON_SIDE), unit(r[1] / PERSON_SIDE), unit(r[2] / PERSON_SIDE), unit(r[3] / PERSON_SIDE)] as Box, score: r[4] }))
+    .filter((p) => p.box[2] - p.box[0] > 0.02 && p.box[3] - p.box[1] > 0.05)
+    .sort((a, b) => b.score - a.score);
+  const kept: WorkerPerson[] = [];
+  for (const p of found) if (!kept.some((k) => iou(k.box, p.box) > 0.6)) kept.push(p);
+  return kept.slice(0, 30);
+}
+
+/**
+ * Seventeen body points for the one person inside `box`. The person is cut out
+ * with a little room around them and set on a square, which is what the pose
+ * model expects.
+ */
+async function findPose(blob: Blob, box: Box): Promise<WorkerPoint[]> {
+  poseModel ??= tf.loadGraphModel(modelUrl("movenet-lightning"));
+  const model = await poseModel;
+  const { canvas, w, h } = await draw(blob);
+  const padX = (box[2] - box[0]) * 0.08, padY = (box[3] - box[1]) * 0.04;
+  const x0 = unit(box[0] - padX) * w, y0 = unit(box[1] - padY) * h, x1 = unit(box[2] + padX) * w, y1 = unit(box[3] + padY) * h;
+  const side = Math.max(x1 - x0, y1 - y0);
+  const ox = (side - (x1 - x0)) / 2, oy = (side - (y1 - y0)) / 2;
+  const sq = new OffscreenCanvas(POSE_SIDE, POSE_SIDE);
+  const sctx = sq.getContext("2d", { willReadFrequently: true }) as OffscreenCanvasRenderingContext2D;
+  sctx.fillStyle = "#808080";
+  sctx.fillRect(0, 0, POSE_SIDE, POSE_SIDE);
+  const k = POSE_SIDE / side;
+  sctx.drawImage(canvas, x0, y0, x1 - x0, y1 - y0, ox * k, oy * k, (x1 - x0) * k, (y1 - y0) * k);
+  const out = tf.tidy(() => model.execute(tf.expandDims(tf.cast(tf.browser.fromPixels(sctx.getImageData(0, 0, POSE_SIDE, POSE_SIDE)), "int32"), 0)));
+  const pts: number[][] = (await out.array())[0][0];
+  out.dispose();
+  // the model answers in (y, x) of the square: put the points back on the photo
+  return pts.map(([y, x, s]) => [unit((x0 - ox + x * side) / w), unit((y0 - oy + y * side) / h), s] as WorkerPoint);
+}
+
+async function read(blob: Blob): Promise<{ faces: WorkerFace[]; people: WorkerPerson[]; w: number; h: number }> {
+  const { canvas, ctx, w, h, full } = await draw(blob);
+  const people = await findPeople(ctx, w, h);
 
   let found = await detect(canvas, 0, 0, w, h);
   // The first pass sees the photo shrunk to about 512 pixels. When the biggest face is small in it
@@ -150,25 +233,25 @@ async function read(blob: Blob): Promise<{ faces: WorkerFace[]; w: number; h: nu
   const kept: Found[] = [];
   for (const f of found.sort((a, b) => b.score - a.score)) if (!kept.some((k) => overlap(k, f) > 0.45)) kept.push(f);
   kept.sort((a, b) => b.w * b.h - a.w * a.h);
-  const clamp = (n: number) => Math.min(1, Math.max(0, n));
   return {
-    w: full.w, h: full.h,
-    faces: kept.slice(0, 30).map((f) => ({ box: [clamp(f.x / w), clamp(f.y / h), clamp((f.x + f.w) / w), clamp((f.y + f.h) / h)], score: f.score, d: f.d })),
+    w: full.w, h: full.h, people,
+    faces: kept.slice(0, 30).map((f) => ({ box: [unit(f.x / w), unit(f.y / h), unit((f.x + f.w) / w), unit((f.y + f.h) / h)], score: f.score, d: f.d })),
   };
 }
 
 let chain: Promise<unknown> = Promise.resolve();
-self.onmessage = (e: MessageEvent<FacesRequest>) => {
+const post = (r: VisionReply) => (self as any).postMessage(r);
+self.onmessage = (e: MessageEvent<VisionRequest>) => {
   const msg = e.data;
   chain = chain.then(async () => {
     const t0 = performance.now();
     try {
       const backend = await start();
-      if ("warm" in msg) return (self as any).postMessage({ id: msg.id, ok: true, faces: [], w: 0, h: 0, ms: performance.now() - t0, backend, tried } as FacesReply);
-      const r = await read(msg.blob);
-      (self as any).postMessage({ id: msg.id, ok: true, ...r, ms: performance.now() - t0, backend } satisfies FacesReply);
+      if ("warm" in msg) return post({ id: msg.id, ok: true, faces: [], people: [], w: 0, h: 0, ms: performance.now() - t0, backend, tried });
+      if ("pose" in msg) return post({ id: msg.id, ok: true, points: await findPose(msg.blob, msg.pose), ms: performance.now() - t0 });
+      post({ id: msg.id, ok: true, ...(await read(msg.blob)), ms: performance.now() - t0, backend });
     } catch (err: any) {
-      (self as any).postMessage({ id: msg.id, ok: false, error: err?.message ?? String(err) } satisfies FacesReply);
+      post({ id: msg.id, ok: false, error: err?.message ?? String(err) });
     }
   });
 };

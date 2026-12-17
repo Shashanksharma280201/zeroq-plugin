@@ -7,7 +7,8 @@ import { Today } from "./Today.tsx";
 import { tagPhoto } from "../../lib/ai.ts";
 import { addItem, deleteItem, updateItem } from "../../lib/db.ts";
 import { canTryOn } from "../../lib/vto.ts";
-import { Icon, ItemImg, Page, SWATCH, Segmented, Sheet, transition, useBlobUrl, useHud, useSettings } from "../components/kit.tsx";
+import { LookStrip, useLookPhotos } from "../components/Understood.tsx";
+import { Icon, ItemImg, Page, SWATCH, Segmented, Sheet, transition, useBlobUrl, useHud, useProfile, useSettings } from "../components/kit.tsx";
 
 type Filter = "all" | "top" | "bottom" | "outerwear" | "footwear" | "more";
 const FILTERS: Array<{ value: Filter; label: string }> = [
@@ -28,6 +29,8 @@ export function Wardrobe({ wardrobe, onTryOn, top }: { wardrobe: WardrobeItem[];
   const [q, setQ] = useState("");
   const [adding, setAdding] = useState(location.hash === "#add");
   const [open, setOpen] = useState<WardrobeItem | null>(null);
+  const profile = useProfile();
+  const looks = useLookPhotos(profile?.updatedAt ?? profile?.createdAt);
 
   const shown = useMemo(() => {
     const ql = q.trim().toLowerCase();
@@ -38,16 +41,19 @@ export function Wardrobe({ wardrobe, onTryOn, top }: { wardrobe: WardrobeItem[];
     });
   }, [wardrobe, filter, q]);
 
-  const tops = wardrobe.filter((i) => i.category === "top").length;
-  const bottoms = wardrobe.filter((i) => i.category === "bottom").length;
-
   return (
     <Page
       title="Wardrobe"
       subtitle={wardrobe.length ? `${wardrobe.length} ${wardrobe.length === 1 ? "piece" : "pieces"}` : undefined}
-      trailing={<button className="icon-btn" aria-label="Add clothes" onClick={() => setAdding(true)}><Icon.plus /></button>}
+      trailing={wardrobe.length > 0 && <button className="icon-btn" aria-label="Add clothes" onClick={() => setAdding(true)}><Icon.plus /></button>}
     >
       {top}
+      {looks.length > 0 && mode === "pieces" && (
+        <section className="looks-sec" aria-labelledby="looks-h">
+          <h2 className="section" id="looks-h">You, head to toe</h2>
+          <LookStrip looks={looks} pieces={wardrobe.filter((i) => i.source === "photo")} />
+        </section>
+      )}
       {wardrobe.length > 0 && (
         <Segmented<Mode> label="View" value={mode} onChange={(v) => transition(() => setMode(v))}
           options={[{ value: "pieces", label: "Pieces" }, { value: "outfits", label: "Outfits" }]} />
@@ -55,15 +61,11 @@ export function Wardrobe({ wardrobe, onTryOn, top }: { wardrobe: WardrobeItem[];
       {mode === "outfits" && wardrobe.length > 0 ? (
         <Embedded.Provider value={true}><Today wardrobe={wardrobe} goWardrobe={() => setMode("pieces")} /></Embedded.Provider>
       ) : (<>
-      {(tops < 5 || bottoms < 5) && (
+      {wardrobe.length === 0 && (
         <section className="ladder">
-          <h3>{wardrobe.length === 0 ? "Start with your 10 favourites" : "Almost there"}</h3>
-          <p>5 tops and 5 bottoms you wear the most. That is enough for real outfits and honest duplicate checks. Add the rest only when you feel like it.</p>
-          <div className="bars">
-            <div><div className="bar-l"><span>Tops</span><span>{Math.min(tops, 5)} of 5</span></div><div className="track"><i style={{ transform: `scaleX(${Math.min(1, tops / 5)})` }} /></div></div>
-            <div><div className="bar-l"><span>Bottoms</span><span>{Math.min(bottoms, 5)} of 5</span></div><div className="track"><i style={{ transform: `scaleX(${Math.min(1, bottoms / 5)})` }} /></div></div>
-          </div>
-          <button className="btn filled small" style={{ marginTop: 16 }} onClick={() => setAdding(true)}>Add photos</button>
+          <h3>Start with your favourites</h3>
+          <p>Zero Q adds the clothes it sees in your photos. Add anything else you wear a lot, one piece per photo, and every answer gets better at telling you what a new piece goes with.</p>
+          <button className="btn filled small" onClick={() => setAdding(true)}>Add clothes</button>
         </section>
       )}
 
@@ -244,15 +246,15 @@ function ItemSheet({ item, onClose, onTryOn }: { item: WardrobeItem | null; onCl
       <div className="group">
         <div className="row"><input className="field" style={{ padding: 0, fontWeight: 600, fontSize: 17 }} value={it.name} onChange={(e) => set({ name: e.target.value })} aria-label="Name" /></div>
         <div className="row"><span className="grow">Type</span>
-          <select className="field" style={{ width: "auto" }} value={it.category} onChange={(e) => set({ category: e.target.value as Category })}>
+          <select className="field" style={{ width: "auto" }} aria-label="Type" value={it.category} onChange={(e) => set({ category: e.target.value as Category })}>
             {CATEGORIES.map((c) => <option key={c} value={c}>{CAT_LABEL[c]}</option>)}
           </select>
         </div>
         <div className="row"><span className="grow">Colours</span>
-          <input className="field" style={{ textAlign: "right", width: "55%", padding: 0, color: "var(--muted)" }} value={it.colors.join(", ")} onChange={(e) => set({ colors: e.target.value.split(/[,\s]+/).map((x) => x.trim().toLowerCase()).filter(Boolean) })} />
+          <input className="field" style={{ textAlign: "right", width: "55%", padding: 0, color: "var(--muted)" }} aria-label="Colours" value={it.colors.join(", ")} onChange={(e) => set({ colors: e.target.value.split(/[,\s]+/).map((x) => x.trim().toLowerCase()).filter(Boolean) })} />
         </div>
         <div className="row"><span className="grow">Brand</span>
-          <input className="field" style={{ textAlign: "right", width: "55%", padding: 0, color: "var(--muted)" }} value={it.brand ?? ""} placeholder="Optional" onChange={(e) => set({ brand: e.target.value || undefined })} />
+          <input className="field" style={{ textAlign: "right", width: "55%", padding: 0, color: "var(--muted)" }} aria-label="Brand" value={it.brand ?? ""} placeholder="Optional" onChange={(e) => set({ brand: e.target.value || undefined })} />
         </div>
       </div>
       <div className="group-header">How dressy</div>

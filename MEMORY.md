@@ -28,7 +28,7 @@ Every action is one event in IndexedDB (`events` store), never edited.
 | `item_rated` | A score is computed (facts, parts, caps, price, brand) |
 | `rating_feedback` | You answer "Is this score right?" (too low, about right, too high, plus reasons) |
 | `bought` | You tap "I bought this" |
-| `brand_scanned` | "Find better" reads a brand |
+| `brand_scanned` | Written by versions before 0.8, when "Find better" read a brand. No longer written; still read from older history |
 | `suggestion_opened` | You open a suggested product |
 | `dismissed` | You tap "Not for me" on an outside-your-usual pick |
 | `tryon_run` | A try-on finishes (`kept: true` when you save the image) |
@@ -101,4 +101,4 @@ Sign-in uses `identity.launchWebAuthFlow` with your own OAuth client (Web applic
 | `apps/extension/src/lib/notes.ts` | Weekly AI taste notes |
 | `apps/extension/src/lib/sync.ts` | Drive sign-in, encryption, push, pull, replay, wipe |
 | `apps/extension/src/lib/platform.ts` | Side panel, sidebar or tab; `browser` vs `chrome` |
-| `apps/extension/src/ui/components/MemoryView.tsx` | "What Zero Q has learned" on the You tab |
+| `apps/extension/src/ui/components/MemoryView.tsx` | "What Zero Q has learned" in Me |

@@ -296,7 +296,6 @@ export function buildMemory(events: ZQEvent[], prev?: TasteMemory | null): Taste
 // ---------- beyond your boundaries ----------
 
 export const STRETCH_MIN = 75;
-export const STRETCH_PER_LIST = 2;
 const BONUS_PER_EVIDENCE = 4;
 const BONUS_MAX = 12;
 /** History can argue for an item, never call it perfect. */

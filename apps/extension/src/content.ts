@@ -109,21 +109,21 @@ function createPill() {
     transition: opacity .25s ease, transform .45s var(--settle); pointer-events: none; }
   .wrap.on { opacity: 1; transform: none; pointer-events: auto; }
   button { all: unset; cursor: pointer; -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
-  .pill, .rate, .x, .toast { background: var(--milk); box-shadow: var(--lift); }
+  .pill, .rate, .x, .toast { background: var(--paper); box-shadow: var(--lift); }
   .pill { display: flex; align-items: center; height: 44px; padding: 0 6px; border-radius: 22px; font: 600 14px/1 var(--f); letter-spacing: -.01em; transition: transform .15s ease-out; }
   .pill:active, .rate:active { transform: scale(.96); }
   .pill:focus-visible, .x:focus-visible, .rate:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-  .badge { width: 32px; height: 32px; border-radius: 50%; flex: none; display: grid; place-items: center; background: var(--stone); color: var(--ink); transition: background .3s; }
+  .badge { width: 32px; height: 32px; border-radius: 50%; flex: none; display: grid; place-items: center; background: var(--mist); color: var(--ink); transition: background .3s; }
   .badge svg { width: 17px; height: 17px; }
-  .good .badge { background: var(--sage); color: var(--sage-ink); }
-  .warn .badge { background: var(--butter); color: var(--butter-ink); }
+  .good .badge { background: var(--go); color: var(--on-vivid); }
+  .warn .badge { background: var(--ink); color: var(--paper); }
   /* the words fold away after a few seconds, so the pill takes little room; they come back when you point at it */
   .label { white-space: nowrap; overflow: hidden; max-width: 240px; padding: 0 10px 0 10px; transition: max-width .5s var(--settle), padding .5s var(--settle), opacity .3s; }
   .wrap.small:not(:hover):not(:focus-within) .label { max-width: 0; padding: 0; opacity: 0; }
   .rate, .x { display: grid; place-items: center; color: var(--ink); transition: opacity .2s ease, transform .3s var(--settle); }
   .rate { width: 44px; height: 44px; border-radius: 22px; }
   .rate svg { width: 20px; height: 20px; }
-  .x { width: 28px; height: 28px; border-radius: 14px; color: var(--pebble); font: 500 13px/1 var(--f); }
+  .x { width: 28px; height: 28px; border-radius: 14px; color: var(--grey); font: 500 13px/1 var(--f); }
   .wrap:not(:hover):not(:focus-within) .x, .wrap.small:not(:hover):not(:focus-within) .rate { opacity: 0; transform: scale(.7); pointer-events: none; }
   .toast { position: absolute; right: 0; bottom: 54px; white-space: nowrap; display: flex; gap: 12px; align-items: center; padding: 12px 16px; border-radius: 20px; font: 500 13px/1 var(--f);
     opacity: 0; transform: translateY(6px); transition: opacity .2s, transform .3s var(--settle); pointer-events: none; }

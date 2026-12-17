@@ -53,7 +53,3 @@ export function onInbox(fn: () => void): () => void {
   fn();
   return () => chrome.storage.onChanged.removeListener(h);
 }
-
-export async function inboxCount(): Promise<number> {
-  return (((await chrome.storage.session.get(INBOX_KEY))[INBOX_KEY] as string[] | undefined) ?? []).length;
-}

@@ -57,6 +57,9 @@ export async function listItems(): Promise<WardrobeItem[]> {
   return items.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
+/** The most photos of you Zero Q keeps (blobs outfit:0 to outfit:19). */
+export const OUTFIT_MAX = 20;
+
 export async function addItem(input: NewWardrobeItem): Promise<WardrobeItem> {
   const { imageSrc, ...rest } = input;
   const id = uid();

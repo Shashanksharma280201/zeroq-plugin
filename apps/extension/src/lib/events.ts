@@ -1,5 +1,5 @@
 import { buildMemory, type EventType, type TasteMemory, type ZQEvent } from "@zq/core";
-import { blobHashFor, claimMeta, getBlob, getMeta, listItems, open, setMeta, tx } from "./db.ts";
+import { OUTFIT_MAX, blobHashFor, claimMeta, getBlob, getMeta, listItems, open, setMeta, tx } from "./db.ts";
 
 /**
  * The event log. Every action Zero Q sees is written here once and never
@@ -212,7 +212,7 @@ export async function backfill(): Promise<void> {
 
 export async function outfitPhotoHashes(): Promise<Array<{ key: string; hash: string }>> {
   const out: Array<{ key: string; hash: string }> = [];
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < OUTFIT_MAX; i++) {
     const h = await blobHashFor(`outfit:${i}`);
     if (h) out.push({ key: `outfit:${i}`, hash: h });
   }

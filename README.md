@@ -2,27 +2,22 @@
 
 A personal browser extension that brings your wardrobe to every shopping site. Runs on Chrome, Edge, Brave, Opera, Arc, Firefox and Safari.
 
-On any product page it tells you whether the item goes with what you own, warns you when you already have something like it, and lets you try it on with your own photo. A full-page wardrobe holds your clothes and plans outfits for the day.
+It answers one question on any store: should I buy this? It checks the piece against your colours, your budget and the clothes you already own, shows its reasons, and helps you end on one thing worth buying.
 
 ## Features
 
-- **Style profile.** Show the AI 5 favourite outfits, head to toe, and answer three taps. It reads your colours, undertone, what you repeat and avoid, and (if you allow it) your frame, then draws your animated style character. Nothing about your body is asked.
-- **Rate anything.** Right-click any clothing photo on any site and choose *Rate this for me*, or press `Alt+Shift+X` and click it. You get a 0 to 100 score with colour, shape and style breakdowns, what it goes with in your wardrobe, and where to wear it. A small card with the score pins next to the photo; the full read opens in the side panel. Product pages are scored automatically.
-
-- **Product check.** Works on Myntra, Ajio, Zara, H&M, Shopify stores and most others by reading the product data stores publish for Google Shopping. No per-site code.
-- **Duplicate warning.** "You have this" when the item matches something in your wardrobe by type and colour.
-- **Goes with.** Things you own that pair with the item, scored on colour harmony and how dressy each piece is.
-- **Stylist (optional).** With a Gemini or Claude key: a short honest take on each product, photo tagging when you add clothes, outfits for any occasion, and the gaps in your wardrobe.
+- **Should I buy this?** On any product page, or on any clothing photo you right-click (or press `Alt+Shift+X` and click), Zero Q answers Buy it, Sleep on it or Skip it, with a score from 0 to 100 and the reasons: your colours, your budget, what you own, what buyers say.
+- **Photos of you.** Drop in solo and group photos together. Zero Q learns your face from a photo or two of just you, lights up the whole of you in each group photo so you can see it has the right person, and cuts the photo down to you. This runs in your browser with models that ship inside the extension: nothing about your face is saved or sent anywhere.
+- **What it understood.** After reading your photos, Zero Q shows what it took from them: what you usually wear, your colours, what you go for and skip, and what suits you. The same view lives in Me.
+- **Wardrobe from your photos.** The clothes you are wearing in your photos are cut out and added to your wardrobe, and your head-to-toe photos sit at the top of it. "I bought this" on a product page adds a piece too, and you can add photos of anything else.
+- **Wear it with what you own.** Every answer shows the pieces you own that go with the item, and warns when you already own something nearly the same.
+- **Find it for me.** The one place Zero Q suggests things to buy. Say what you want in a line, or set a piece, a colour and a price, or ask for nothing and be surprised. It looks through the stores you visit and ends on one pick. Searched also names the one piece to buy out of everything you looked at.
 - **Try-on (optional).** With Gemini (default) or FASHN: see the item on your photo, with a drag to compare. Colour and silhouette only, never fit.
-- **Find it for me.** Say what you want: a kind of piece, colours, a price. Zero Q looks through the stores you visit, keeps what fits and ends on one pick. Searched also names the one piece to buy out of everything you looked at.
-- **Photos of you.** Drop in solo and group photos together. Zero Q learns your face from a photo or two of just you and crops every group photo to you. This runs in your browser with models that ship inside the extension: nothing about your face is saved or sent anywhere.
-- **Wardrobe.** Start with 5 tops and 5 bottoms. "I bought this" on a product page adds it with its photo.
-- **Memory.** Every rating, pick, brand scan, try-on, purchase and score answer is saved in a local log, forever unless you clear it. A taste memory built from it (what you actually spend, the colours and brands you keep choosing, how you rate Zero Q's scores) goes into every AI request, and once a week the AI writes short notes on your taste that you can delete. See [MEMORY.md](MEMORY.md).
-- **Outside your usual.** Budget, occasion and colour limits are soft. When your history says you would like something anyway, Zero Q shows it, at most 2 per list, with the reason ("over your usual budget, but you have bought 2 pieces near this price") and a "Not for me" button. Never-wear stays hard. Turn it off in Settings.
+- **Memory.** Every rating, pick, try-on, purchase and score answer is saved in a local log, forever unless you clear it. A taste memory built from it goes into every AI request. See [MEMORY.md](MEMORY.md).
 - **Is this score right?** Tap too low, about right or too high under any score, and say why. It teaches the memory.
-- **Rated history.** Every item you rate, with its photo, score, site and date, on the You tab. Filter by 75 and up, under 55, or bought.
-- **Your data folder.** The first time it opens, Zero Q asks where to keep your data and shows where it sits today. On Chrome, Edge, Brave, Opera and Arc you pick a folder (suggested: `Documents/Zero Q`) and Zero Q keeps readable files there: profile, wardrobe, rated items with photos, full history. Put it inside Google Drive for desktop, iCloud Drive, Dropbox or OneDrive and your browsers share it with no sign-in. Firefox saves a daily backup to `Downloads/Zero Q`; Safari offers a backup file.
-- **Google Drive sync (optional).** History, wardrobe, profile and photos go to a hidden folder in your own Drive, encrypted with a passphrase, so every browser you use has the same Zero Q.
+- **Your data.** Everything starts in this browser. In Settings you can keep readable files in a folder you choose, or sync to your own Google Drive, encrypted with a passphrase.
+
+How the parts fit together, and which of them run by themselves, is in [docs/engines.md](docs/engines.md).
 
 ## How it shows up
 
@@ -91,16 +86,23 @@ The browser database is not readable by hand; the folder is. Its layout: `profil
 ## Layout
 
 ```
-packages/core       product detection, matching, the score formula, memory and stretch maths (tested)
+packages/core       detection, face and body reasoning, matching, the score formula, briefs, memory (unit tested)
 apps/extension
-  src/content.ts    runs on pages, detects products, shows the floating button
-  src/background.ts badge, panel, per-tab state, memory and sync alarms
-  src/lib/          IndexedDB, event log, Drive sync, settings, AI clients, platform shims
-  build.mjs         one source, three builds: Chrome family, Firefox, Safari
-  src/ui/           React UI shared by the side panel and the full-page wardrobe
+  src/content.ts        runs on pages: detects products, shows the pill
+  src/pick.ts           point-and-rate, and the score tag on a photo
+  src/background.ts     badge, panel, per-tab state, memory and sync alarms
+  src/vision-worker.ts  faces, people and body points, on your device
+  src/lib/              storage, event log, sync, settings, AI clients, the find and style engines
+  src/ui/               React UI shared by the side panel and the full page
+  build.mjs             one source, three builds: Chrome family, Firefox, Safari
+e2e/                browser tests: the built extension in Chromium, with a made-up store and a stand-in AI
+docs/engines.md     what each engine does and what starts it
 ```
 
 ```bash
-npm test         # core tests
+npm test             # unit tests for packages/core
 npm run typecheck
+npm run test:browser # builds, then runs the browser tests in light and dark
 ```
+
+The browser tests need Chromium for Playwright (`npx playwright install chromium`). They fetch sample photos of people from the Human library on first run and keep them out of the repo.

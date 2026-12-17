@@ -1,18 +1,18 @@
 import {
-  bestOutfit, briefRank, classifyProduct, fitBrief, quickFacts, scoreItem, textFacts, wardrobeFacts,
-  type Brief, type BriefMatch, type ClassifiedProduct, type Fact, type Loosened,
+  bestOutfit, briefRank, classifyProduct, colourNames, fitBrief, guessColors, quickFacts, scoreItem, textFacts, wardrobeFacts,
+  type Brief, type BriefMatch, type Category, type ClassifiedProduct, type Fact, type Loosened, type WardrobeItem,
 } from "@zq/core";
 import { readCatalog } from "./catalog.ts";
-import { searchedAsItems, visitedStores, type SearchedPiece, type StoreVisit } from "./discover.ts";
 import { getMeta, listItems, setMeta } from "./db.ts";
-import { getMemory, itemKeyOf, listRated } from "./events.ts";
+import { getMemory, itemKeyOf, listRated, type RatedEntry } from "./events.ts";
 import { srcToBlob } from "./images.ts";
 import { getProfile, rateItems, scoreProfile } from "./profile.ts";
 
 /**
- * Find it for me.
+ * The find engine: the one place Zero Q suggests things to buy.
  *
- * You say what you are looking for: a kind of piece, colours, a price. Zero Q
+ * You say what you are looking for: a kind of piece, colours, a price (or
+ * nothing at all, for "surprise me"). Zero Q
  * reads what the stores you visit (and the store open beside it) sell right
  * now, keeps what fits the brief, orders it by how well it suits you and how
  * many outfits it makes with what you own, and gives the best few a real score
@@ -21,6 +21,25 @@ import { getProfile, rateItems, scoreProfile } from "./profile.ts";
  * Polite like the rest of Zero Q's reading: only stores you have been to,
  * started by you, a few requests each, kept for half a day.
  */
+
+export interface StoreVisit {
+  origin: string;
+  name: string;
+  visits: number;
+  last: string;
+}
+
+/** A searched piece standing in as part of an outfit. */
+export interface SearchedPiece {
+  id: string;
+  itemKey: string;
+  name: string;
+  url?: string;
+  src?: string;
+  thumbKey?: string;
+  hex?: string;
+  category: string;
+}
 
 export interface Option {
   id: string;
@@ -69,6 +88,43 @@ const storeName = (origin: string) => {
   const h = new URL(origin).hostname.replace(/^www\./, "").split(".")[0];
   return h.charAt(0).toUpperCase() + h.slice(1);
 };
+
+/** The stores in your history, most visited first. */
+function visitedStores(rated: Array<Pick<RatedEntry, "url" | "ts">>, max = MAX_STORES): StoreVisit[] {
+  const by = new Map<string, StoreVisit>();
+  for (const r of rated) {
+    let origin: string;
+    try { const u = new URL(r.url ?? ""); if (!/^https?:$/.test(u.protocol)) continue; origin = u.origin; } catch { continue; }
+    const s = by.get(origin) ?? { origin, name: storeName(origin), visits: 0, last: r.ts };
+    s.visits++;
+    if (r.ts > s.last) s.last = r.ts;
+    by.set(origin, s);
+  }
+  return [...by.values()].sort((a, b) => b.visits - a.visits || b.last.localeCompare(a.last)).slice(0, max);
+}
+
+/** Searched pieces you liked and have not bought, shaped like wardrobe items so outfits can use them. */
+function searchedAsItems(rated: RatedEntry[]): { items: WardrobeItem[]; byId: Map<string, SearchedPiece> } {
+  const items: WardrobeItem[] = [];
+  const byId = new Map<string, SearchedPiece>();
+  for (const r of rated) {
+    if (r.bought || r.hidden || r.score < 70 || !r.category || r.category === "other") continue;
+    const id = SEARCHED + r.itemKey;
+    const names = colourNames(r.colors);
+    items.push({ id, name: r.name, category: r.category as Category, colors: names.length ? names : guessColors(r.name), formality: r.formality ?? 3, source: "product-page", createdAt: r.ts, wornCount: 0 });
+    byId.set(id, { id, itemKey: r.itemKey, name: r.name, url: r.url, src: r.src, thumbKey: r.thumbKey, hex: r.hex, category: r.category });
+    if (items.length >= 30) break;
+  }
+  return { items, byId };
+}
+
+/** Store searches. Plain search pages, opened in a new tab: no scraping, nothing sent anywhere. */
+export const STORES: Array<{ name: string; url: (q: string) => string }> = [
+  { name: "Myntra", url: (q) => `https://www.myntra.com/${encodeURIComponent(q.trim().toLowerCase().replace(/\s+/g, "-"))}?rawQuery=${encodeURIComponent(q)}` },
+  { name: "Ajio", url: (q) => `https://www.ajio.com/search/?text=${encodeURIComponent(q)}` },
+  { name: "Amazon", url: (q) => `https://www.amazon.in/s?k=${encodeURIComponent(q)}` },
+  { name: "Flipkart", url: (q) => `https://www.flipkart.com/search?q=${encodeURIComponent(q)}` },
+];
 
 /** Where Zero Q will look: the store open beside it first, then the stores in your history. */
 export async function findStores(origin?: string): Promise<StoreVisit[]> {

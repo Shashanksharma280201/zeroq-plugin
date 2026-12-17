@@ -34,28 +34,28 @@ function ensureHost() {
   root.innerHTML = `
 <style>
   * { box-sizing: border-box; }
-  :host { --ground: #faf9f6; --ink: #2a2927; --muted: #6b675f; --surface: #f1efea; --lav: #e3dff1; --lav-ink: #4f4585; --sage: #dde6d8; --sage-ink: #3f5a3d; --blush-ink: #86443b;
+  :host { --ground: #ffffff; --ink: #11131a; --muted: #575d6e; --surface: #f3f4f8; --brand: #2b4bff; --go: #c9f23d; --on-vivid: #11131a; --no-ink: #b3142d;
     --f: ${PAGE_FONT}; }
-  .ring { position: fixed; border-radius: 18px; box-shadow: 0 0 0 3px var(--ground), 0 0 0 6px var(--lav-ink); opacity: 0; transform: scale(.98);
+  .ring { position: fixed; border-radius: 18px; box-shadow: 0 0 0 3px var(--ground), 0 0 0 6px var(--brand); opacity: 0; transform: scale(.98);
     transition: left .22s cubic-bezier(.32,.72,0,1), top .22s cubic-bezier(.32,.72,0,1), width .22s cubic-bezier(.32,.72,0,1), height .22s cubic-bezier(.32,.72,0,1), opacity .15s, transform .25s ${SPRING}; }
   .ring.on { opacity: 1; transform: none; }
-  .ring.out { box-shadow: 0 0 0 3px var(--ground), 0 0 0 6px var(--blush-ink); }
-  .ring span { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); height: 32px; padding: 0 14px; border-radius: 999px; background: var(--lav-ink); color: #fff; font: 600 13px/32px var(--f); white-space: nowrap; }
-  .ring.out span { background: var(--blush-ink); }
-  .mark { position: fixed; border-radius: 16px; background: rgba(221, 230, 216, .34); box-shadow: inset 0 0 0 3px var(--sage-ink); opacity: 0; transition: opacity .2s; }
+  .ring.out { box-shadow: 0 0 0 3px var(--ground), 0 0 0 6px var(--no-ink); }
+  .ring span { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); height: 32px; padding: 0 14px; border-radius: 999px; background: var(--brand); color: #fff; font: 600 13px/32px var(--f); white-space: nowrap; }
+  .ring.out span { background: var(--no-ink); }
+  .mark { position: fixed; border-radius: 16px; background: rgba(201, 242, 61, .22); box-shadow: inset 0 0 0 3px var(--go); opacity: 0; transition: opacity .2s; }
   .mark.on { opacity: 1; }
-  .mark i { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; border-radius: 50%; background: var(--sage-ink); color: #fff; display: grid; place-items: center; transform: scale(0); transition: transform .45s ${SPRING}; }
+  .mark i { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; border-radius: 50%; background: var(--go); color: var(--on-vivid); display: grid; place-items: center; transform: scale(0); transition: transform .45s ${SPRING}; }
   .mark.on i { transform: scale(1); }
   .mark i svg { width: 15px; height: 15px; }
   .mark.pending i { background: var(--muted); }
   .fly { position: fixed; border-radius: 16px; background-size: cover; background-position: center; box-shadow: 0 18px 40px rgba(42, 41, 39, .28); will-change: transform, opacity; }
   .tray { position: fixed; left: 50%; bottom: 22px; max-width: calc(100vw - 24px); display: flex; align-items: center; gap: 14px; padding: 8px 8px 8px 22px; border-radius: 999px;
-    background: var(--ground); color: var(--ink); box-shadow: 0 0 0 1px rgba(42, 41, 39, .07), 0 18px 44px rgba(42, 41, 39, .24); pointer-events: auto;
+    background: var(--ground); color: var(--ink); box-shadow: 0 0 0 1px rgba(17, 19, 26, .08), 0 18px 44px rgba(17, 19, 26, .26); pointer-events: auto;
     transform: translate(-50%, 160%); transition: transform .6s ${SPRING}; }
   .tray.on { transform: translate(-50%, 0); }
   .tray.shake { animation: shake .4s; }
   @keyframes shake { 20% { transform: translate(calc(-50% - 7px), 0); } 45% { transform: translate(calc(-50% + 6px), 0); } 70% { transform: translate(calc(-50% - 3px), 0); } }
-  .brand { font: 600 19px/1 var(--f); letter-spacing: -.03em; white-space: nowrap; }
+  .brand { font: 800 19px/1 var(--f); letter-spacing: -.03em; white-space: nowrap; }
   .msg { font: 500 14px/1.3 var(--f); white-space: nowrap; min-width: 150px; }
   .msg b { font-weight: 700; font-variant-numeric: tabular-nums; display: inline-block; }
   .msg b.bump { animation: bump .45s ${SPRING}; }
@@ -67,13 +67,13 @@ function ensureHost() {
   .thumbs span.bye { transform: scale(0); opacity: 0; width: 0; margin-left: 0; border-width: 0; }
   .thumbs em { margin-left: 6px; font: 600 12px/1 var(--f); font-style: normal; color: var(--muted); }
   button { all: unset; cursor: pointer; font: 600 14px/1 var(--f); }
-  .done { height: 44px; padding: 0 22px; border-radius: 999px; background: var(--ink); color: var(--ground); white-space: nowrap; transition: transform .12s; }
+  .done { height: 44px; padding: 0 22px; border-radius: 999px; background: var(--brand); color: #fff; white-space: nowrap; transition: transform .12s; }
   .done:active, .x:active { transform: scale(.95); }
   .x { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); }
   .x svg { width: 16px; height: 16px; }
   button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   @media (max-width: 560px) { .brand { display: none; } .msg { min-width: 0; } .tray { gap: 10px; padding-left: 16px; } }
-  @media (prefers-color-scheme: dark) { :host { --ground: #1d1c1a; --ink: #f3f1ec; --muted: #ada89e; --surface: #282724; } }
+  @media (prefers-color-scheme: dark) { :host { --ground: #212530; --ink: #f4f5f8; --muted: #a4abbb; --surface: #2a2f3c; --brand: #4a64ff; --no-ink: #ff9ba7; } }
   @media (prefers-reduced-motion: reduce) { * { transition-duration: .01s !important; animation-duration: .01s !important; } }
 </style>
 <div class="marks"></div>

@@ -28,7 +28,10 @@ export interface WardrobeItem {
   price?: number;
   currency?: string;
   notes?: string;
-  source: "upload" | "product-page" | "manual";
+  /** "photo" pieces were seen on you in one of your own photos */
+  source: "upload" | "product-page" | "manual" | "photo";
+  /** for a "photo" piece: which of your photos it was seen in, counting from 0 */
+  look?: number;
   createdAt: string;
   lastWornAt?: string;
   wornCount: number;
